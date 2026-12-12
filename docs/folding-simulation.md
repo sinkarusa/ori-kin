@@ -1,0 +1,56 @@
+# Folding simulation work log
+
+**Zero-thickness milestone:** all three generators in `web-app/` now have an interactive 3D path. The Python app and SVG exports remain 2D. Choose a 3D mode above the plot. At 0% the sheet is flat; at 100% the panels lie on top of each other. Use an intermediate value to see the structure.
+
+## Decisions
+
+Use the thesis’s symmetric path as the default 3D view. It gives reproducible positions when scrubbing in either direction. The triangular pattern has multiple degrees of freedom (Table 3.6), so driving all creases equally in a numerical simulation need not recover that path. Keep XPBD as a separate experiment. Its percentage is a target, not a measured deployment angle.
+
+### Single-center Barrel Vault
+
+[Karaveli Kartal’s thesis](T001638.pdf), chapter 3, printed pp. 46–52 and 59–66, supplies the geometry. For progress `t`, let `σ = t π/2` be the inclination, and `δ = atan(sin(σ) tan(α))` the projected half-angle (3.17). Each of the `n` segments of length `s` turns by `2δ` relative to the last (3.31). The depth of each row is `2h cos(σ)` (3.29). At 100% the sheet is flat-folded, not at maximum enclosed volume.
+
+Our vertex construction places each row’s centerline on that polygonal arch. At each row boundary, offset by `±h sin(σ)` along the segment normal in the arch plane, alternating sign by segment and row. The two panels agree on their shared diagonal because its horizontal half-run is `h / tan(α)` and `tan(δ) = sin(σ) tan(α)`. This assumes the generator’s row-boundary vertices, not arbitrary interior points.
+
+### Double-center Barrel Vault
+
+Use `2n` segments, since `n` counts segments per arc. At the apex only, replace `α₁` by `α₂` in the turn formula (3.68–3.77). This preserves the different diagonal run at the apex. The generator uses the smaller of the two maximum half-row heights. The separation `a` and radius `r` determine the arch; the single-center angle input does not apply.
+
+### Pseudo-Dome
+
+Build `2n(n+1)` mirrored wedges, keeping separate vertices on the two sides of the radial cut and at the center slits. Check the resulting creases, boundaries and cuts against the generated lines. A cut is a boundary, not a hinge. The opening that appears as the dome rises is intentional.
+
+The chosen motion keeps each radial chain in a vertical plane. The spacing between planes follows `ρ = asin(cos(σ) sin(α₁₁))` (4.60–4.61). Equations 4.21, 4.25 and 4.52 set the first segment’s elevation. Each subsequent vertex is the intersection of two distance constraints in its plane. We choose the intersection that curves the profile down from the apex. This construction preserves triangle lengths rather than imposing a uniform inclination on every panel. It describes one symmetric motion, not all motions of the cut sheet.
+
+### Limits
+
+The single-center XPBD experiment uses triangle edge distances, flat panel diagonals and compliant signed hinges. None of the previews models contact, thickness, tearing or material properties. They do not establish physical deployability or structural safety.
+
+## Plan and progress
+
+- [x] Check the generator and thesis for a symmetric path and numerical references.
+- [x] Build a connected mesh from the same traces as the plot, including triangular and trapezoidal panels.
+- [x] Connect both solvers to a Three.js viewer with playback, scrubbing, camera controls and cleanup.
+- [x] Check triangle lengths, depth, arch angle, reset and solver stability on generated meshes.
+- [x] Build and smoke-test in a browser, including view changes and parameter edits.
+- [x] Validate the double-center apex and the radial Pseudo-Dome path separately.
+- [ ] Compare thickness and hinge assumptions against the zero-thickness reference before changing the solver.
+- [ ] Later: constraint-error display, collision handling, export and performance work as needed.
+
+## Validation record
+
+The 62 tests in `web-app/src/folding/` cover mesh topology, signed hinges, panel rigidity, both solvers and generated patterns. For odd and even segment counts with triangular and trapezoidal panels, sampled single-center poses preserved triangle side lengths to within `1e-9` model units. A separate check confirms the fold directions, including the even-segment closing overlap where the mesh keeps the mountain assignment.
+
+For the horseshoe in Table 3.5 (p. 69), use the caption’s six segments, not the four in the paragraph below it. With `r=4`, `Ω=200°`, `m=3` (ten rows), maximum height and `σ=30°`, the reconstructed central angle, radius and depth agree with `102.16°`, `7.75 m` and `5.95 m` respectively within `0.01` of each printed value. This validates one reference pose, not every possible input.
+
+Double-center tests cover obtuse, equilateral and lancet arches, plus the coincident-center limit. They check Table 3.10 geometry, signs, row depth and the folded span `2r − a`. The equilateral chord uses equation 3.2, not the arc length printed in the table.
+
+Dome tests compare the wedge with Table 4.1, check generated meshes for `n=3…8`, and verify the folded quarter-circle profile. Sampled poses preserve edge lengths within `1e-9 r`. Testing a few poses for panel intersections is not a continuous collision check.
+
+On the default vault at 50% target after 120 steps, XPBD stayed finite and each crease and boundary length changed by less than 1%. This is a stability check, not a match to the thesis. XPBD can continue settling while the playback target is paused.
+
+TypeScript and the production build passed. Webpack reported size warnings; Three.js loads on demand. A headless Chrome check covered playback, reversing, reset, tile changes, zero-height recovery, switching solvers, returning to 2D and navigating away.
+
+## Reproduce
+
+From `web-app/`, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open `http://localhost:8181/#/barrel-vault`, then choose a 3D mode above the plot. Drag to orbit, scroll to zoom, and use the slider to fold. Return to 2D for the original plot. SVG export always uses the flat pattern.

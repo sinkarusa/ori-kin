@@ -10,7 +10,7 @@ module.exports = (env, argv) => {
     output: {
       path: path.resolve(__dirname, 'dist'),
       filename: 'bundle.js',
-      publicPath: isProduction ? '/ori-kin/' : '/',
+      publicPath: 'auto',
       clean: true
     },
     devtool: isProduction ? 'source-map' : 'inline-source-map',

@@ -19,9 +19,11 @@ import {
   calculateHeight,
   ScatterTrace
 } from './index';
+import { setupPreview } from './folding/preview';
 
 // App state
 let currentPattern: 'pseudo-dome' | 'barrel-vault' | 'double-barrel-vault' = 'pseudo-dome';
+let disposePreview: (() => void) | undefined;
 
 /**
  * Initialize the application
@@ -147,6 +149,7 @@ function setupStyles(): void {
     .center-panel {
       width: 50%;
       flex: 1;
+      min-width: 0;
     }
     .right-panel {
       width: 25%;
@@ -218,6 +221,8 @@ function setupStyles(): void {
       background: #1976D2;
     }
 
+    #fold-mode { padding: 8px; margin-bottom: 10px; font: inherit; max-width: 100%; }
+    #fold-container { height: clamp(420px, 70vh, 600px); }
     /* Plot Container */
     #plot-container {
       width: 100%;
@@ -332,6 +337,8 @@ function setupRouter(): void {
   const app = document.getElementById('app') || document.body;
 
   function render() {
+    disposePreview?.();
+    disposePreview = undefined;
     const hash = window.location.hash.slice(1) || '/';
 
     if (hash === '/') {
@@ -414,6 +421,12 @@ function renderGeneratorPage(container: HTMLElement, patternType: 'pseudo-dome' 
       <div class="three-column-layout">
         <div class="left-panel" id="controls-panel"></div>
         <div class="center-panel">
+          <select id="fold-mode" aria-label="Pattern view">
+            <option value="flat">2D crease pattern</option>
+            <option value="analytical">3D folding · ${patternType === 'pseudo-dome' ? 'radial path' : 'symmetric path'}</option>
+            ${patternType === 'barrel-vault' ? '<option value="xpbd">3D folding · XPBD (experimental)</option>' : ''}
+          </select>
+          <div id="fold-container" hidden></div>
           <div id="plot-container"></div>
         </div>
         <div class="right-panel">
@@ -489,17 +502,27 @@ function renderPseudoDomeControls(container: HTMLElement): void {
   const radiusInput = container.querySelector('#radius-input') as HTMLInputElement;
   const segmentsInput = container.querySelector('#segments-input') as HTMLInputElement;
   const exportBtn = container.querySelector('#export-svg') as HTMLButtonElement;
+  const preview = setupPreview(container);
+  disposePreview = preview.dispose;
+  let revision = 0;
 
   const updatePattern = async () => {
+    const request = ++revision;
     const r = parseFloat(radiusInput.value) || 5;
     const n = parseInt(segmentsInput.value) || 5;
 
     try {
+      if (r <= 0 || n < 3) throw new Error('Use a positive radius and at least 3 segments.');
       const traces = await generatePattern(r, n);
-      plotTraces(traces, 'Pseudo-Dome Pattern');
+      if (request !== revision || !exportBtn.isConnected) return;
+      exportBtn.disabled = false;
+      preview.update(traces, { kind: 'dome', r, n }, () => plotTraces(traces, 'Pseudo-Dome Pattern'));
       updatePseudoDomeParameters(r, n, container);
     } catch (err) {
-      console.error('Error generating pattern:', err);
+      if (request !== revision || !exportBtn.isConnected) return;
+      preview.clear();
+      exportBtn.disabled = true;
+      container.querySelector('#parameter-display')!.textContent = `Invalid geometry: ${err instanceof Error ? err.message : err}`;
     }
   };
 
@@ -593,8 +616,12 @@ function renderBarrelVaultControls(container: HTMLElement, isDouble: boolean): v
   const tilesInput = container.querySelector('#tiles-input') as HTMLInputElement;
   const omegaInput = container.querySelector('#omega-input') as HTMLInputElement;
   const exportBtn = container.querySelector('#export-svg') as HTMLButtonElement;
+  const preview = setupPreview(container);
+  disposePreview = preview.dispose;
+  let revision = 0;
 
   const updatePattern = async () => {
+    const request = ++revision;
     const r = isDouble ? (Number.isNaN(parseFloat(radiusInput.value)) ? 2 : parseFloat(radiusInput.value)) : parseFloat(radiusInput.value) || 2;
     const n = isDouble ? (Number.isNaN(Number(segmentsInput.value)) || segmentsInput.value === '' ? 6 : Number(segmentsInput.value)) : parseInt(segmentsInput.value) || 6;
     const m = isDouble ? (Number.isNaN(Number(tilesInput.value)) || tilesInput.value === '' ? 1 : Number(tilesInput.value)) : parseInt(tilesInput.value) || 1;
@@ -608,8 +635,9 @@ function renderBarrelVaultControls(container: HTMLElement, isDouble: boolean): v
           throw new Error('Require r > 0, 0 ≤ a < 2r, at least 2 segments per arc, and a positive integer tile count.');
         }
         const traces = await generateDoubleBarrelVaultPattern(r, n, m, omega, a);
+        if (request !== revision || !exportBtn.isConnected) return;
         exportBtn.disabled = false;
-        plotTraces(traces, 'Double Barrel Vault Pattern');
+        preview.update(traces, { kind: 'double', r, n, m, omega, a }, () => plotTraces(traces, 'Double Barrel Vault Pattern'));
         await updateDoubleBarrelVaultParameters(r, n, m, a, container);
       } else {
         const heightInput = container.querySelector('#height-input') as HTMLInputElement;
@@ -621,25 +649,23 @@ function renderBarrelVaultControls(container: HTMLElement, isDouble: boolean): v
         const hMax = calculateHeight(s, alpha);
         if (hMaxEl) hMaxEl.textContent = hMax.toFixed(2);
 
-        let h = parseFloat(heightInput?.value) || 1;
+        let h = heightInput.value === '' ? 1 : heightInput.valueAsNumber;
         h = Math.min(Math.max(h, 0), hMax);
         if (heightInput && parseFloat(heightInput.value) > hMax) {
           heightInput.value = h.toString();
         }
 
         const traces = await generateBarrelVaultPattern(r, n, m, omega, h);
-        plotTraces(traces, 'Barrel Vault Pattern');
+        if (request !== revision || !exportBtn.isConnected) return;
+        exportBtn.disabled = false;
+        preview.update(traces, { kind: 'single', n, s, h, alpha }, () => plotTraces(traces, 'Barrel Vault Pattern'));
         updateBarrelVaultParameters(r, n, m, omega, h, container);
       }
     } catch (err) {
-      console.error('Error generating pattern:', err);
-      if (isDouble) {
-        const display = container.querySelector('#parameter-display') as HTMLElement;
-        display.textContent = `Invalid geometry: ${err instanceof Error ? err.message : String(err)}`;
-        const plot = document.getElementById('plot-container');
-        if (plot) Plotly.purge(plot);
-        exportBtn.disabled = true;
-      }
+      if (request !== revision || !exportBtn.isConnected) return;
+      preview.clear();
+      container.querySelector('#parameter-display')!.textContent = `Invalid geometry: ${err instanceof Error ? err.message : err}`;
+      exportBtn.disabled = true;
     }
   };
 
@@ -668,7 +694,7 @@ function renderBarrelVaultControls(container: HTMLElement, isDouble: boolean): v
       saveSvgToFile(svg, `double_barrel_vault_r${r}_n${n}_m${m}_o${omega}_a${a}.svg`);
     } else {
       const heightInput = container.querySelector('#height-input') as HTMLInputElement;
-      const h = parseFloat(heightInput?.value) || 1;
+      const h = heightInput.value === '' ? 1 : heightInput.valueAsNumber;
       const svg = await createBarrelVaultSvg(r, n, m, omega, h);
       saveSvgToFile(svg, `barrel_vault_r${r}_n${n}_m${m}_o${omega}_h${h}.svg`);
     }
