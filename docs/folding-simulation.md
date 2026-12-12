@@ -34,7 +34,7 @@ The single-center XPBD experiment uses triangle edge distances, flat panel diago
 - [x] Check triangle lengths, depth, arch angle, reset and solver stability on generated meshes.
 - [x] Build and smoke-test in a browser, including view changes and parameter edits.
 - [x] Validate the double-center apex and the radial Pseudo-Dome path separately.
-- [ ] Compare thickness and hinge assumptions against the zero-thickness reference before changing the solver.
+- [x] [Compare thickness and hinge assumptions](thickness-options.md) without changing the solvers.
 - [ ] Later: constraint-error display, collision handling, export and performance work as needed.
 
 ## Validation record
@@ -49,7 +49,24 @@ Dome tests compare the wedge with Table 4.1, check generated meshes for `n=3…8
 
 On the default vault at 50% target after 120 steps, XPBD stayed finite and each crease and boundary length changed by less than 1%. This is a stability check, not a match to the thesis. XPBD can continue settling while the playback target is paused.
 
-TypeScript and the production build passed. Webpack reported size warnings; Three.js loads on demand. A headless Chrome check covered playback, reversing, reset, tile changes, zero-height recovery, switching solvers, returning to 2D and navigating away.
+TypeScript and the production build passed. Webpack reported size warnings; Three.js loads on demand. After [PR #2](https://github.com/sinkarusa/ori-kin/pull/2) deployed, headless Chrome checked all three public routes: playback, reversal, reset, scrubbing, invalid-input recovery, 2D switching, SVG downloads and navigation.
+
+## Thickness study: square edges and a centered hinge
+
+**A fixed gap buys a limited rotation, not full flat folding.** Consider two equal rigid panels of thickness `t`, each trimmed back by `g/2` perpendicular to a shared hinge in the original mid-plane. Assume square ends, no hardware, and symmetric rotation through half the relative fold angle `φ` on each side. Here `φ=0` is unfolded. In a cross section normal to the hinge, the inside corners have signed separation `g cos(φ/2) − t sin(φ/2)`. First contact is at `g/t = tan(φ/2)`. For example, a gap equal to the thickness permits a 90° relative rotation before local contact. As `φ` approaches 180°, the required ratio diverges.
+
+The following values are the minimum **total gap divided by thickness** at the most rotated crease in each sampled pose. The slider is not a crease angle. The script reads signed dihedrals from the zero-thickness triangles and uses the largest absolute value, ignoring cuts, boundaries and triangulation diagonals.
+
+| Generator and inputs | 35% | 50% | 65% | 90% |
+|---|---:|---:|---:|---:|
+| Single center, `r=2, n=6, m=1, Ω=180°`, maximum height | 0.63 | 1.04 | 1.69 | 6.54 |
+| Same, `h=0.104` | 0.63 | 1.04 | 1.69 | 6.54 |
+| Double center, `r=2, n=6, m=1, a=1` | 0.66 | 1.07 | 1.75 | 6.75 |
+| Pseudo-Dome, `r=5, n=5` | 0.87 | 1.45 | 2.42 | 9.64 |
+
+For 10 mm panels at 65%, these ratios imply about 17 mm total gap for the single-center example versus 24 mm for the dome. They describe contact, not running clearance. Both single-center rows give the same peak ratio despite different panel shapes. The thesis reports different tearing behavior for triangular and trapezoidal thick models (p. 199), so this test alone cannot predict joint failure. It omits vertex closure, finite panel widths, layer order, remote collisions, tolerances and hinge forces. A setback can even consume a narrow panel.
+
+Reproduce from `web-app/` with `npx tsx scripts/hinge-clearance.ts` after `npm ci`. The sample is a geometric screen at four poses, not a continuous check or fabrication specification.
 
 ## Reproduce
 
