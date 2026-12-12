@@ -1,7 +1,5 @@
 import type { ScatterTrace } from '../utils/pattern_generator';
-import {
-  calculateAlpha1Angle, calculateAlpha2Angle, calculateBetaAngle, calculateHeight, calculateSegmentLength,
-} from '../utils/calculations';
+import { doubleBarrelVaultGeometry } from '../utils/double_barrel_vault';
 import { createAnalyticalSolver, VaultGeometry } from './analytical';
 import { buildMesh, BuildMeshOptions, MeshBuildError } from './mesh';
 import type { FoldMesh, FoldSolver } from './model';
@@ -12,6 +10,7 @@ export interface DoubleVaultParams {
   m: number;
   omega: number; // ignored, as in generateDoubleBarrelVaultPattern
   a: number;
+  h?: number; // row half-height override, 0 < h ≤ max (default max); as options.h of the generator
   colors?: BuildMeshOptions['colors'];
 }
 
@@ -19,22 +18,19 @@ export interface DoubleVaultParams {
 // T001638 §3.2.1.1: θ = acos(a/2r)/n (3.52–3.53), α1 = θ/2 (3.59),
 // α2 = (π − β2)/2 with β2 = 2Â − θ (3.58, 3.60), s = 2r sin(θ/2) (3.2),
 // h = min(h1, h2) = h1 (3.62–3.63), so arc joints are triangular (offset s)
-// and only the apex joint has a shorter diagonal.
-export function doubleVaultGeometry({ r, n, a }: Pick<DoubleVaultParams, 'r' | 'n' | 'a'>): Required<VaultGeometry> {
-  const alpha = calculateAlpha1Angle(a, r, n);
-  const apexAlpha = calculateAlpha2Angle(calculateBetaAngle(a, r, n));
-  const s = calculateSegmentLength(r, 2 * alpha);
-  const h = Math.min(calculateHeight(s, alpha), calculateHeight(s, apexAlpha));
-  return { n: 2 * n, s, h, alpha, apexAlpha };
+// and only the apex joint has a shorter diagonal. A smaller h override makes
+// every joint trapezoidal (diagonal offset 2h / tan α_j < s).
+export function doubleVaultGeometry({ r, n, a, h }: Pick<DoubleVaultParams, 'r' | 'n' | 'a' | 'h'>): Required<VaultGeometry> {
+  const g = doubleBarrelVaultGeometry(r, n, a, h);
+  return { n: 2 * n, s: g.s, h: g.h, alpha: g.alpha1, apexAlpha: g.alpha2 };
 }
 
 export function createDoubleVault(traces: ScatterTrace[], params: DoubleVaultParams): { mesh: FoldMesh; solver: FoldSolver } {
   const { r, n, m, a } = params;
-  if (!Number.isFinite(r) || r <= 0 || !Number.isFinite(a) || a < 0 || a >= 2 * r ||
-      !Number.isInteger(n) || n < 2 || !Number.isInteger(m) || m < 1) {
+  const geometry = doubleVaultGeometry(params);
+  if (!Number.isInteger(m) || m < 1) {
     throw new Error('Double barrel vault requires r > 0, 0 ≤ a < 2r, at least 2 segments per arc, and a positive integer m.');
   }
-  const geometry = doubleVaultGeometry(params);
   const mesh = buildMesh(traces, { colors: params.colors });
 
   // The closed-form path maps vertices by column and row; reject traces that
@@ -48,7 +44,7 @@ export function createDoubleVault(traces: ScatterTrace[], params: DoubleVaultPar
     const row = Math.round(y / (2 * h));
     const onJoint = x > tol && x < geometry.n * s - tol && Math.abs(x / s - Math.round(x / s)) * s < tol;
     if (x < -tol || x > geometry.n * s + tol || Math.abs(y - 2 * h * row) > tol || onJoint) {
-      throw new MeshBuildError(`traces do not match double vault r=${r}, n=${n}, a=${a} at (${x}, ${y})`);
+      throw new MeshBuildError(`traces do not match double vault r=${r}, n=${n}, a=${a}, h=${h} at (${x}, ${y})`);
     }
     maxY = Math.max(maxY, Math.abs(y));
   }

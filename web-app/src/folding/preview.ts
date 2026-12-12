@@ -6,9 +6,9 @@ import { createSolver } from './solver';
 import { createDome } from './dome';
 import { createDoubleVault } from './doubleVault';
 
-type Geometry =
-  | ({ kind: 'single' } & VaultGeometry)
-  | { kind: 'double'; r: number; n: number; m: number; omega: number; a: number }
+export type Geometry =
+  | ({ kind: 'single'; m: number } & VaultGeometry)
+  | { kind: 'double'; r: number; n: number; m: number; omega: number; a: number; h?: number }
   | { kind: 'dome'; r: number; n: number };
 
 async function prepare(traces: ScatterTrace[], geometry: Geometry, xpbd: boolean) {
@@ -30,6 +30,14 @@ export function setupPreview(container: HTMLElement) {
   const mode = container.querySelector<HTMLSelectElement>('#fold-mode')!;
   const settings = { thickness: 20, gap: 15, bevel: 0, highlight: true, reference: false };
   if (new URLSearchParams(location.search).has('thickness')) mode.value = 'thickness';
+  const tasks = container.querySelectorAll<HTMLButtonElement>('[data-task]');
+  let task = mode.value === 'thickness' ? 'Fabricate' : 'Design';
+  let designMode = 'flat';
+  tasks.forEach(button => button.onclick = () => {
+    task = button.dataset.task!;
+    mode.value = task === 'Design' ? designMode : task === 'Analyze' ? 'analytical' : 'thickness';
+    void render();
+  });
   const stage = container.querySelector<HTMLElement>('#fold-container')!;
   const plot = container.querySelector<HTMLElement>('#plot-container')!;
   let progress = 0.35;
@@ -38,14 +46,15 @@ export function setupPreview(container: HTMLElement) {
   let pattern: { traces: ScatterTrace[]; geometry: Geometry; drawFlat: () => void } | undefined;
 
   function dispose() {
-    const slider = stage.querySelector<HTMLInputElement>('[aria-label="Fold progress"]');
-    if (slider) progress = slider.valueAsNumber;
     generation++;
     unmount?.();
     unmount = undefined;
   }
 
   async function render() {
+    tasks.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.task === task)));
+    container.querySelector('#parameter-display')!.toggleAttribute('hidden', task !== 'Design');
+    container.querySelector('.view-note')!.textContent = mode.value === 'flat' ? 'Scroll to zoom' : 'Drag to orbit · Scroll to zoom';
     dispose();
     plot.hidden = !pattern || mode.value !== 'flat';
     stage.hidden = !pattern || mode.value === 'flat';
@@ -62,6 +71,8 @@ export function setupPreview(container: HTMLElement) {
       stage.replaceChildren();
       unmount = mountView(stage, mesh, solver, {
         initialProgress: progress,
+        onProgress: value => { progress = value; },
+        analysis: task === 'Analyze' ? { geometry, host: container.querySelector<HTMLElement>('.right-panel')! } : undefined,
         relaxWhilePaused: mode.value === 'xpbd',
         lab: mode.value === 'thickness' ? { host: container.querySelector<HTMLElement>('.right-panel')!, settings } : undefined,
       });
@@ -70,7 +81,11 @@ export function setupPreview(container: HTMLElement) {
     }
   }
 
-  mode.addEventListener('change', render);
+  mode.addEventListener('change', () => {
+    task = mode.value === 'thickness' ? 'Fabricate' : 'Design';
+    if (task === 'Design') designMode = mode.value;
+    void render();
+  });
   return {
     dispose,
     clear() {

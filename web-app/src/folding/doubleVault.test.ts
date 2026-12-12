@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generateDoubleBarrelVaultPattern } from '../utils/double_barrel_vault';
+import { doubleBarrelVaultGeometry, generateDoubleBarrelVaultPattern } from '../utils/double_barrel_vault';
+import { createDoubleBarrelVaultSvg } from '../utils/export';
 import { createDoubleVault, doubleVaultGeometry } from './doubleVault';
 import { dihedral } from './solver';
 
@@ -9,9 +10,11 @@ const originalFetch = globalThis.fetch;
 test.before(() => { globalThis.fetch = async () => Response.json({}); });
 test.after(() => { globalThis.fetch = originalFetch; });
 
-async function vault(r: number, n: number, m: number, a: number) {
-  const traces = await generateDoubleBarrelVaultPattern(r, n, m, 180, a);
-  return { traces, ...createDoubleVault(traces, { r, n, m, omega: 180, a }), geometry: doubleVaultGeometry({ r, n, a }) };
+// hFrac scales the default (maximum) row half-height; undefined uses the default.
+async function vault(r: number, n: number, m: number, a: number, hFrac?: number) {
+  const h = hFrac === undefined ? undefined : hFrac * doubleBarrelVaultGeometry(r, n, a).maxH;
+  const traces = await generateDoubleBarrelVaultPattern(r, n, m, 180, a, { h });
+  return { traces, ...createDoubleVault(traces, { r, n, m, omega: 180, a, h }), geometry: doubleVaultGeometry({ r, n, a, h }) };
 }
 
 function length(p: Float64Array, a: number, b: number) {
@@ -27,7 +30,10 @@ const point = (p: Float64Array, i: number) => [p[3 * i], p[3 * i + 1], p[3 * i +
 const mid = (p: Float64Array, i: number, j: number) => point(p, i).map((v, k) => (v + point(p, j)[k]) / 2);
 
 // Obtuse, equilateral and lancet arches of Table 3.10, a semicircle (a = 0), and n = 2.
-const cases: [r: number, n: number, m: number, a: number][] = [[3, 3, 2, 2], [3, 3, 1, 3], [3, 3, 2, 4], [2, 4, 1, 0], [3, 2, 2, 5]];
+// The last three use a reduced h, which makes every joint trapezoidal.
+const cases: [r: number, n: number, m: number, a: number, hFrac?: number][] = [
+  [3, 3, 2, 2], [3, 3, 1, 3], [3, 3, 2, 4], [2, 4, 1, 0], [3, 2, 2, 5], [3, 3, 2, 2, 0.5], [3, 2, 1, 5, 0.7], [2, 4, 1, 0, 0.25],
+];
 
 test('geometry matches thesis Table 3.10', () => {
   const rows: [number, number, number, number, number, number][] = [
@@ -47,9 +53,10 @@ test('geometry matches thesis Table 3.10', () => {
   }
 });
 
-for (const [r, n, m, a] of cases) {
-  test(`double path preserves triangle lengths and resets, r=${r} n=${n} m=${m} a=${a}`, async () => {
-    const { mesh, solver } = await vault(r, n, m, a);
+for (const [r, n, m, a, hFrac] of cases) {
+  const label = `r=${r} n=${n} m=${m} a=${a}${hFrac === undefined ? '' : ` h=${hFrac}·max`}`;
+  test(`double path preserves triangle lengths and resets, ${label}`, async () => {
+    const { mesh, solver } = await vault(r, n, m, a, hFrac);
     const { positions, triangles } = mesh;
     const flat = positions.slice();
     assert.ok(flat.every((v, i) => i % 3 !== 2 || v === 0));
@@ -64,8 +71,8 @@ for (const [r, n, m, a] of cases) {
     assert.deepEqual(positions, flat);
   });
 
-  test(`double path agrees with generated M/V assignments, r=${r} n=${n} m=${m} a=${a}`, async () => {
-    const { mesh, solver } = await vault(r, n, m, a);
+  test(`double path agrees with generated M/V assignments, ${label}`, async () => {
+    const { mesh, solver } = await vault(r, n, m, a, hFrac);
     const { positions, triangles } = mesh;
     const opposite = new Map<string, number>();
     for (let i = 0; i < triangles.length; i += 3) {
@@ -80,8 +87,8 @@ for (const [r, n, m, a] of cases) {
     }
   });
 
-  test(`span and height follow eqs. 3.68–3.77 and close the arch at σ=90°, r=${r} n=${n} a=${a}`, async () => {
-    const { mesh, solver, geometry: { n: columns, s, h, alpha, apexAlpha } } = await vault(r, n, m, a);
+  test(`span and height follow eqs. 3.68–3.77 and close the arch at σ=90°, ${label}`, async () => {
+    const { mesh, solver, geometry: { n: columns, s, h, alpha, apexAlpha } } = await vault(r, n, m, a, hFrac);
     const p = mesh.positions;
     const width = columns * s;
     // Midpoints of row-crossing segments lie on the pattern-generator (mid-row centerline).
@@ -138,4 +145,57 @@ test('custom colors are passed to the mesh builder', async () => {
     r: 3, n: 3, m: 1, omega: 180, a: 2, colors: { mountain: 'green', valley: 'orange', boundary: 'gray' },
   });
   assert.ok(mesh.edges.some(([, , k]) => k === 'M') && mesh.edges.some(([, , k]) => k === 'V'));
+});
+
+test('h defaults to the maximum min(h1, h2) everywhere', async () => {
+  const g = doubleBarrelVaultGeometry(3, 3, 2);
+  assert.equal(g.h, g.maxH);
+  assert.equal(doubleVaultGeometry({ r: 3, n: 3, a: 2 }).h, g.maxH);
+  assert.deepEqual(await generateDoubleBarrelVaultPattern(3, 3, 2, 180, 2), await generateDoubleBarrelVaultPattern(3, 3, 2, 180, 2, { h: g.maxH }));
+  const svg = await createDoubleBarrelVaultSvg(3, 3, 2, 180, 2);
+  assert.ok(!svg.includes('<height>'));
+  assert.equal(await createDoubleBarrelVaultSvg(3, 3, 2, 180, 2, undefined, g.maxH),
+    svg.replace('<distance>', `<height>${g.maxH}</height>\n      <distance>`));
+});
+
+test('generator honours the h override', async () => {
+  const { maxH, alpha1, alpha2, s } = doubleBarrelVaultGeometry(3, 3, 2);
+  const h = 0.4 * maxH, m = 2;
+  const traces = await generateDoubleBarrelVaultPattern(3, 3, m, 180, 2, { h });
+  const ys = traces.flatMap(t => t.y), xs = traces.flatMap(t => t.x);
+  assert.ok(Math.abs(Math.max(...ys) - 2 * h * (2 * m - 1)) < 1e-12 && Math.abs(Math.min(...ys) + 2 * h * (2 * m - 1)) < 1e-12);
+  assert.ok(ys.every(y => Math.abs(y / (2 * h) - Math.round(y / (2 * h))) < 1e-9));
+  // Diagonal offsets are 2h / tan α_j at arc joints and at the apex joint.
+  const offsets = traces.filter(t => t.y[0] !== t.y[1] && t.x[0] !== t.x[1]).map(t => Math.abs(t.x[1] - t.x[0]));
+  const expected = [alpha1, alpha2].map(alpha => 2 * h / Math.tan(alpha * Math.PI / 180));
+  assert.ok(offsets.length > 0 && offsets.every(d => expected.some(e => Math.abs(d - e) < 1e-9)));
+  assert.ok(expected.every(e => offsets.some(d => Math.abs(d - e) < 1e-9)));
+  assert.ok(Math.abs(Math.max(...xs) - 6 * s) < 1e-9);
+  // The mesh must be built with the same h.
+  assert.throws(() => createDoubleVault(traces, { r: 3, n: 3, m, omega: 180, a: 2 }));
+  createDoubleVault(traces, { r: 3, n: 3, m, omega: 180, a: 2, h });
+});
+
+test('SVG export records and applies the h override', async () => {
+  const h = 0.5 * doubleBarrelVaultGeometry(3, 3, 2).maxH;
+  const svg = await createDoubleBarrelVaultSvg(3, 3, 2, 180, 2, undefined, h);
+  assert.ok(svg.includes(`<height>${h}</height>`));
+  assert.notEqual(svg, await createDoubleBarrelVaultSvg(3, 3, 2, 180, 2));
+});
+
+test('invalid h is rejected consistently; round-off above the maximum is clamped', async () => {
+  const { maxH } = doubleBarrelVaultGeometry(3, 3, 2);
+  for (const h of [0, -0.1, NaN, Infinity, 1.01 * maxH]) {
+    assert.throws(() => doubleBarrelVaultGeometry(3, 3, 2, h), /0 < h ≤/);
+    assert.throws(() => doubleVaultGeometry({ r: 3, n: 3, a: 2, h }), /0 < h ≤/);
+    await assert.rejects(generateDoubleBarrelVaultPattern(3, 3, 1, 180, 2, { h }), /0 < h ≤/);
+    await assert.rejects(createDoubleBarrelVaultSvg(3, 3, 1, 180, 2, undefined, h), /0 < h ≤/);
+    const traces = await generateDoubleBarrelVaultPattern(3, 3, 1, 180, 2);
+    assert.throws(() => createDoubleVault(traces, { r: 3, n: 3, m: 1, omega: 180, a: 2, h }), /0 < h ≤/);
+  }
+  const nearMax = maxH * (1 + 1e-12);
+  assert.equal(doubleBarrelVaultGeometry(3, 3, 2, nearMax).h, maxH);
+  const traces = await generateDoubleBarrelVaultPattern(3, 3, 1, 180, 2, { h: nearMax });
+  assert.deepEqual(traces, await generateDoubleBarrelVaultPattern(3, 3, 1, 180, 2));
+  createDoubleVault(traces, { r: 3, n: 3, m: 1, omega: 180, a: 2, h: nearMax });
 });

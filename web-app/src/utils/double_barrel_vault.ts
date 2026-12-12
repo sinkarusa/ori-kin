@@ -9,23 +9,49 @@ type Options = {
   connecting_color?: string;
   fold_width?: number;
   connecting_width?: number;
+  /** Row half-height (metres). Defaults to doubleBarrelVaultGeometry's maximum. */
+  h?: number;
 };
 
-/** n is the number of segments per arc. omega is retained for API compatibility:
- * the double-centered arch's angle is determined by a and r, not by omega. */
-export async function generateDoubleBarrelVaultPattern(
-  r: number, n: number, m: number, omega: number, a: number, options?: Options
-): Promise<ScatterTrace[]> {
-  if (!Number.isFinite(r) || r <= 0 || !Number.isFinite(a) || a < 0 || a >= 2 * r ||
-      !Number.isInteger(n) || n < 2 || !Number.isInteger(m) || m < 1) {
+export interface DoubleBarrelVaultGeometry {
+  s: number;
+  /** Row half-height used: the override, or maxH. */
+  h: number;
+  /** min(h1, h2), T001638 eqs. 3.62–3.63: the largest h whose diagonals do not cross. */
+  maxH: number;
+  alpha1: number;
+  alpha2: number;
+  beta: number;
+}
+
+/** Validate r, n (segments per arc), a and an optional h. h must satisfy 0 < h ≤ maxH;
+ * values above maxH by at most a relative 1e-9 (round-off) are clamped to maxH. */
+export function doubleBarrelVaultGeometry(r: number, n: number, a: number, h?: number): DoubleBarrelVaultGeometry {
+  if (!Number.isFinite(r) || r <= 0 || !Number.isFinite(a) || a < 0 || a >= 2 * r || !Number.isInteger(n) || n < 2) {
     throw new Error('Double barrel vault requires r > 0, 0 ≤ a < 2r, at least 2 segments per arc, and a positive integer m.');
   }
-  void omega;
   const alpha1 = calculateAlpha1Angle(a, r, n);
   const beta = calculateBetaAngle(a, r, n);
   const alpha2 = calculateAlpha2Angle(beta);
   const s = calculateSegmentLength(r, 2 * alpha1);
-  const h = Math.min(calculateHeight(s, alpha1), calculateHeight(s, alpha2));
+  const maxH = Math.min(calculateHeight(s, alpha1), calculateHeight(s, alpha2));
+  if (h === undefined) return { s, h: maxH, maxH, alpha1, alpha2, beta };
+  if (!Number.isFinite(h) || h <= 0 || h > maxH * (1 + 1e-9)) {
+    throw new Error(`Double barrel vault height must satisfy 0 < h ≤ ${maxH} (got ${h}).`);
+  }
+  return { s, h: Math.min(h, maxH), maxH, alpha1, alpha2, beta };
+}
+
+/** n is the number of segments per arc. options.h overrides the row half-height (see doubleBarrelVaultGeometry). omega is retained for API compatibility:
+ * the double-centered arch's angle is determined by a and r, not by omega. */
+export async function generateDoubleBarrelVaultPattern(
+  r: number, n: number, m: number, omega: number, a: number, options?: Options
+): Promise<ScatterTrace[]> {
+  const { s, h, alpha1, alpha2, beta } = doubleBarrelVaultGeometry(r, n, a, options?.h);
+  if (!Number.isInteger(m) || m < 1) {
+    throw new Error('Double barrel vault requires r > 0, 0 ≤ a < 2r, at least 2 segments per arc, and a positive integer m.');
+  }
+  void omega;
   const [cell, , width] = await generateDoubleBarrelVaultUnitCell(s, 2 * n, h, alpha1, alpha2, beta, a, options);
   const config = await getDoubleBarrelVaultConfig();
   const traces: ScatterTrace[] = [];

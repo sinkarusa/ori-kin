@@ -162,7 +162,8 @@ export async function createBarrelVaultSvg(
 }
 
 /**
- * Create SVG for double barrel vault pattern
+ * Create SVG for double barrel vault pattern. h optionally overrides the row
+ * half-height (0 < h ≤ max; see doubleBarrelVaultGeometry) and is recorded as <height>.
  */
 export async function createDoubleBarrelVaultSvg(
   r: number,
@@ -176,9 +177,10 @@ export async function createDoubleBarrelVaultSvg(
     connecting_color?: string;
     fold_width?: number;
     connecting_width?: number;
-  }
+  },
+  h?: number
 ): Promise<string> {
-  const { generateDoubleBarrelVaultPattern } = await import('./double_barrel_vault');
+  const { generateDoubleBarrelVaultPattern, doubleBarrelVaultGeometry } = await import('./double_barrel_vault');
   const config = await getDoubleBarrelVaultConfig();
 
   const traces = await generateDoubleBarrelVaultPattern(r, n, m, omega, a, {
@@ -186,7 +188,8 @@ export async function createDoubleBarrelVaultSvg(
     fold_color_2: options?.fold_color_2,
     connecting_color: options?.connecting_color,
     fold_width: options?.fold_width,
-    connecting_width: options?.connecting_width
+    connecting_width: options?.connecting_width,
+    h
   });
 
   return createSvgFromTraces(traces, {
@@ -195,6 +198,7 @@ export async function createDoubleBarrelVaultSvg(
     tiles: m,
     omega,
     distance: a,
+    ...(h === undefined ? {} : { height: doubleBarrelVaultGeometry(r, n, a, h).h }),
     roundingDecimal: config.general.rounding_decimal
   });
 }

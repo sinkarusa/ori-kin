@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FoldMesh, FoldSolver } from './model';
 import { mountLab, LabSettings } from './thickness';
+import { mountAnalysis } from './inspector';
+import type { Geometry } from './preview';
 
 /** Seconds for a full fold (progress 0 → 1) at normal playback speed. */
 const FOLD_DURATION_S = 6;
@@ -70,6 +72,8 @@ function allFinite(a: Float64Array): boolean {
 export interface ViewOptions {
   /** Progress shown on mount and after Reset (0 = flat sheet, 1 = flat-folded). Default 0.35. */
   initialProgress?: number;
+  onProgress?: (value: number) => void;
+  analysis?: { host: HTMLElement; geometry: Geometry };
   /** Iterative solvers keep changing positions after the target stops moving. */
   relaxWhilePaused?: boolean;
   lab?: { host: HTMLElement; settings: LabSettings };
@@ -244,6 +248,11 @@ export function mountView(
   let direction: 1 | -1 = 1;
   let playing = false;
 
+  const inspector = options.analysis && mountAnalysis(options.analysis.host, options.analysis.geometry, mesh, t => {
+    playing = false;
+    setProgress(t);
+    updateUi();
+  });
   function updateUi(): void {
     playBtn.textContent = playing ? 'Pause' : 'Play';
     dirBtn.textContent = direction > 0 ? 'Unfold' : 'Fold';
@@ -256,6 +265,8 @@ export function mountView(
   function setProgress(t: number): void {
     progress = Math.min(1, Math.max(0, t));
     solver.setProgress(progress);
+    options.onProgress?.(progress);
+    inspector?.update(progress);
     dirty = true;
   }
 
@@ -362,6 +373,7 @@ export function mountView(
     renderer.domElement.removeEventListener('webglcontextlost', onLost);
     renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
     lab?.dispose();
+    inspector?.dispose();
     orbit.dispose();
     surfaceGeom.dispose();
     edgeGeom.dispose();

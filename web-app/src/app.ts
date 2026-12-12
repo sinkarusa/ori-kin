@@ -1,713 +1,157 @@
-/**
- * Ori-Kin Main Application
- * Browser-based origami pattern generator with routing
- */
-// @ts-ignore
+// @ts-ignore Plotly's bundled browser distribution has no declarations.
 import * as Plotly from 'plotly.js-dist-min';
 import {
-  generatePattern,
-  generateBarrelVaultPattern,
-  generateDoubleBarrelVaultPattern,
-  createSvg,
-  createBarrelVaultSvg,
-  createDoubleBarrelVaultSvg,
-  saveSvgToFile,
-  calculateParameters,
-  calculateSegmentAngle,
-  calculateFoldingAngle,
-  calculateSegmentLength,
-  calculateHeight,
-  ScatterTrace
+  generatePattern, generateBarrelVaultPattern, generateDoubleBarrelVaultPattern,
+  createSvg, createBarrelVaultSvg, createDoubleBarrelVaultSvg, saveSvgToFile,
+  calculateParameters, calculateSegmentAngle, calculateFoldingAngle, calculateSegmentLength,
+  calculateHeight, ScatterTrace,
 } from './index';
-import { setupPreview } from './folding/preview';
+import { doubleBarrelVaultGeometry } from './utils/double_barrel_vault';
+import { setupPreview, Geometry } from './folding/preview';
 
-// App state
-let currentPattern: 'pseudo-dome' | 'barrel-vault' | 'double-barrel-vault' = 'pseudo-dome';
-let disposePreview: (() => void) | undefined;
+const patterns = {
+  'barrel-vault': ['Single-center vault', 'Explore a semicircle or horseshoe with a repeating fold.'],
+  'double-barrel-vault': ['Double-center vault', 'Move two arc centers apart to shape a pointed arch.'],
+  'pseudo-dome': ['Pseudo-dome', 'Fold a radial sheet into a curved enclosure.'],
+};
+type Pattern = keyof typeof patterns;
+const brand = `<a class="brand back-link" href="#/" aria-label="ORI-KIN · all patterns"><svg width="34" height="29" viewBox="0 0 34 29" aria-hidden="true"><path fill="#43b6a2" d="M0 26 9 3l8 23z"/><path fill="#193f46" d="M9 3h16l-8 23z"/><path fill="#e87c54" d="M17 26 25 3l9 23z"/></svg>ORI-KIN</a>`;
+const repo = 'https://github.com/sinkarusa/ori-kin';
+const app = document.getElementById('ori-kin-app')!;
+let dispose: (() => void) | undefined;
 
-/**
- * Initialize the application
- */
-document.addEventListener('DOMContentLoaded', () => {
-  setupStyles();
-  setupRouter();
-});
-
-/**
- * Set up CSS styles
- */
-function setupStyles(): void {
-  const style = document.createElement('style');
-  style.textContent = `
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-      background: #f5f5f5;
-      color: #333;
-    }
-
-    /* Landing Page */
-    .landing-page {
-      text-align: center;
-      padding: 40px 20px;
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-    .landing-page h1 {
-      font-size: 2.5rem;
-      margin-bottom: 40px;
-      color: #2c3e50;
-    }
-    .pattern-cards {
-      display: flex;
-      justify-content: center;
-      gap: 30px;
-      flex-wrap: wrap;
-      margin-bottom: 60px;
-    }
-    .pattern-card {
-      background: white;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s;
-      width: 280px;
-    }
-    .pattern-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 8px 16px rgba(0,0,0,0.15);
-    }
-    .pattern-card img {
-      width: 100%;
-      height: 180px;
-      object-fit: contain;
-      border-radius: 8px;
-      margin-bottom: 15px;
-      background: #f9f9f9;
-    }
-    .pattern-card h3 {
-      font-size: 1.2rem;
-      color: #2c3e50;
-    }
-    .footer {
-      text-align: center;
-      padding: 20px;
-      border-top: 1px solid #ddd;
-      color: #666;
-      font-size: 0.9rem;
-    }
-    .footer a {
-      color: #3498db;
-      text-decoration: none;
-    }
-    .footer a:hover {
-      text-decoration: underline;
-    }
-    .github-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-left: 10px;
-    }
-    .github-icon {
-      width: 20px;
-      height: 20px;
-    }
-
-    /* Generator Page Layout */
-    .generator-page {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-    .generator-page h1 {
-      text-align: center;
-      margin-bottom: 20px;
-      font-size: 1.8rem;
-    }
-    .back-link {
-      display: inline-block;
-      margin-bottom: 20px;
-      color: #3498db;
-      text-decoration: none;
-    }
-    .back-link:hover {
-      text-decoration: underline;
-    }
-
-    /* Three Column Layout */
-    .three-column-layout {
-      display: flex;
-      gap: 20px;
-      align-items: flex-start;
-    }
-    .left-panel {
-      width: 20%;
-      min-width: 200px;
-    }
-    .center-panel {
-      width: 50%;
-      flex: 1;
-      min-width: 0;
-    }
-    .right-panel {
-      width: 25%;
-      min-width: 250px;
-    }
-
-    /* Input Controls */
-    .control-group {
-      margin-bottom: 15px;
-    }
-    .control-label {
-      display: flex;
-      align-items: center;
-      font-weight: 600;
-      margin-bottom: 5px;
-      font-size: 0.9rem;
-    }
-    .help-button {
-      background: none;
-      border: none;
-      color: #3498db;
-      cursor: pointer;
-      margin-left: 5px;
-      font-size: 14px;
-      padding: 0;
-      width: 20px;
-      height: 20px;
-    }
-    .help-button:hover {
-      color: #2980b9;
-    }
-    input[type="number"] {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      font-size: 0.95rem;
-    }
-    input[type="number"]:focus {
-      outline: none;
-      border-color: #3498db;
-    }
-    .button-group {
-      display: flex;
-      gap: 10px;
-      margin-top: 20px;
-      justify-content: center;
-    }
-    .btn {
-      padding: 10px 20px;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      transition: background 0.2s;
-    }
-    .btn-primary {
-      background: #4CAF50;
-      color: white;
-    }
-    .btn-primary:hover {
-      background: #45a049;
-    }
-    .btn-secondary {
-      background: #2196F3;
-      color: white;
-    }
-    .btn-secondary:hover {
-      background: #1976D2;
-    }
-
-    #fold-mode { padding: 8px; margin-bottom: 10px; font: inherit; max-width: 100%; }
-    #fold-container { height: clamp(420px, 70vh, 600px); }
-    /* Plot Container */
-    #plot-container {
-      width: 100%;
-      height: 600px;
-      background: white;
-      border-radius: 8px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-
-    /* Parameter Display */
-    .parameter-display {
-      background: white;
-      padding: 15px;
-      border-radius: 8px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .parameter-display h3 {
-      margin-bottom: 15px;
-      font-size: 1.1rem;
-      color: #2c3e50;
-    }
-    .parameter-section {
-      margin-bottom: 15px;
-    }
-    .parameter-section h4 {
-      font-size: 0.85rem;
-      color: #666;
-      margin-bottom: 8px;
-      text-transform: uppercase;
-    }
-    .parameter-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 4px 0;
-      font-size: 0.9rem;
-    }
-    .parameter-label {
-      color: #555;
-    }
-    .parameter-value {
-      font-weight: 500;
-      color: #2c3e50;
-    }
-
-    /* Help Modal */
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0,0,0,0.5);
-      z-index: 1000;
-      justify-content: center;
-      align-items: center;
-    }
-    .modal-overlay.active {
-      display: flex;
-    }
-    .modal-content {
-      background: white;
-      border-radius: 8px;
-      max-width: 800px;
-      max-height: 90vh;
-      overflow: auto;
-      position: relative;
-    }
-    .modal-header {
-      padding: 15px 20px;
-      border-bottom: 1px solid #eee;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .modal-header h2 {
-      font-size: 1.2rem;
-      margin: 0;
-    }
-    .modal-close {
-      background: none;
-      border: none;
-      font-size: 1.5rem;
-      cursor: pointer;
-      color: #666;
-    }
-    .modal-body {
-      padding: 20px;
-    }
-    .modal-body img {
-      max-width: 100%;
-      height: auto;
-    }
-
-    /* Responsive */
-    @media (max-width: 1024px) {
-      .three-column-layout {
-        flex-direction: column;
-      }
-      .left-panel, .center-panel, .right-panel {
-        width: 100%;
-      }
-    }
-  `;
-  document.head.appendChild(style);
+function home() {
+  document.title = 'ORI-KIN · Architectural origami';
+  app.innerHTML = `<main class="home">
+    <header>${brand}<a href="${repo}">GitHub ↗</a></header>
+    <section class="intro"><div class="eyebrow">Architectural origami</div>
+      <h1>Explore folding structures.</h1>
+      <p>Design a crease pattern, measure its deployed shape and check panel clearance in 3D.</p>
+    </section>
+    <div class="pattern-cards">${Object.entries(patterns).map(([route, [name, desc]], i) => `
+      <a class="pattern-card" data-route="/${route}" href="#/${route}">
+        <div class="drawing"><span>0${i+1}</span><img src="assets/${route}.svg" alt=""></div>
+        <section><h2>${name} <span>↗</span></h2><p>${desc}</p></section>
+      </a>`).join('')}</div>
+    <footer><span>© 2024–2026 <a href="https://askk-arch.com.tr">Andrée Sonad Karaveli Kartal</a> &amp; <a href="https://github.com/sinkarusa">Sinan Karaveli</a></span><a href="${repo}/blob/main/docs/T001638.pdf">Read the thesis ↗</a></footer>
+  </main>`;
 }
 
-/**
- * Set up simple router based on URL hash
- */
-function setupRouter(): void {
-  const app = document.getElementById('app') || document.body;
-
-  function render() {
-    disposePreview?.();
-    disposePreview = undefined;
-    const hash = window.location.hash.slice(1) || '/';
-
-    if (hash === '/') {
-      renderLandingPage(app);
-    } else if (hash === '/pseudo-dome') {
-      currentPattern = 'pseudo-dome';
-      renderGeneratorPage(app, 'pseudo-dome');
-    } else if (hash === '/barrel-vault') {
-      currentPattern = 'barrel-vault';
-      renderGeneratorPage(app, 'barrel-vault');
-    } else if (hash === '/double-barrel-vault') {
-      currentPattern = 'double-barrel-vault';
-      renderGeneratorPage(app, 'double-barrel-vault');
-    } else {
-      window.location.hash = '/';
-    }
-  }
-
-  window.addEventListener('hashchange', render);
-  render();
+function field(id: string, label: string, initial: number | string, step: string, min: number, max?: number) {
+  return `<label class="field">${label}<input type="number" id="${id}-input" value="${initial}" step="${step}" min="${min}" ${max ? `max="${max}"` : ''}></label>`;
 }
 
-/**
- * Render landing page
- */
-function renderLandingPage(container: HTMLElement): void {
-  container.innerHTML = `
-    <div class="landing-page">
-      <h1>ORI-KIN</h1>
-      <div class="pattern-cards">
-        <div class="pattern-card" data-route="/pseudo-dome">
-          <img src="assets/pseudo_dome.png" alt="Pseudo-Dome" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22180%22><rect fill=%22%23f0f0f0%22 width=%22200%22 height=%22180%22/><text x=%2250%%22 y=%2250%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22>Pseudo-Dome</text></svg>'">
-          <h3>Pseudo-Dome</h3>
+function studio(route: Pattern) {
+  const dome = route === 'pseudo-dome', double = route === 'double-barrel-vault';
+  const name = patterns[route][0];
+  document.title = `${name} · ORI-KIN`;
+  app.innerHTML = `<main class="studio">
+    <header>${brand}<a class="all" href="#/">All patterns</a><h1>${name}</h1>
+      <nav aria-label="Workspace">${['Design','Analyze','Fabricate'].map(task => `<button data-task="${task}">${task}</button>`).join('')}</nav>
+    </header>
+    <div class="three-column-layout">
+      <aside class="left-panel"><h2>Geometry</h2><div class="fields">
+        ${field('radius', 'Radius · m', dome ? 5 : 2, '0.1', 0.1)}
+        ${field('segments', double ? 'Segments per arc' : 'Segments', dome ? 5 : 6, '1', double ? 2 : 3, 20)}
+        ${dome ? '' : `${field('tiles','Tiles',1,'1',1,20)}
+          ${double ? field('distance','Center distance · m',1,'0.01',0) : field('omega','Central angle · °',180,'1',1,360)}
+          ${field('height','Half-row height · m','','any',0)}
+          <small id="height-note"></small><button id="max-height" class="quiet">Use maximum height</button>`}
         </div>
-        <div class="pattern-card" data-route="/barrel-vault">
-          <img src="assets/single_center_barrel_vault.png" alt="Single-center Barrel Vault" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22180%22><rect fill=%22%23f0f0f0%22 width=%22200%22 height=%22180%22/><text x=%2250%%22 y=%2250%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22>Single Barrel Vault</text></svg>'">
-          <h3>Single-center Barrel Vault</h3>
-        </div>
-        <div class="pattern-card" data-route="/double-barrel-vault">
-          <img src="assets/double_center_barrel_vault.png" alt="Double-center Barrel Vault" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22180%22><rect fill=%22%23f0f0f0%22 width=%22200%22 height=%22180%22/><text x=%2250%%22 y=%2250%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22>Double Barrel Vault</text></svg>'">
-          <h3>Double-center Barrel Vault</h3>
-        </div>
-      </div>
-      <div class="footer">
-        <p>
-          Copyright © 2024-2026
-          <a href="https://askk-arch.com.tr" target="_blank">Andrée Sonad Karaveli Kartal</a>,
-          <a href="https://github.com/sinkarusa" target="_blank">Sinan Karaveli</a>
-          <a href="https://github.com/sinkarusa/ori-kin" target="_blank" class="github-link">
-            <img src="assets/github-mark.png" alt="GitHub" class="github-icon" onerror="this.style.display='none'">
-          </a>
-        </p>
-      </div>
+        <div class="error" role="alert"></div>
+        <details class="help"><summary>Pattern guide</summary><p>${dome ? 'Green lines are cuts. The center slits and radial cut let the sheet open as it folds.' : 'Leave height empty for triangular folds. A lower value creates trapezoids. Tiles repeat the pattern on both sides of the center.'}</p>
+        <button id="diagram">View diagram</button></details>
+        <button class="primary" id="export-svg">Export flat SVG</button>
+        <dialog><form method="dialog"><button>Close</button></form><img alt="${name} geometry" src="assets/${dome ? 'dome_information_panel' : double ? 'double_center_barrel_vault' : 'single_barrel_vault_information_panel'}.png"></dialog>
+      </aside>
+      <section class="center-panel">
+        <div class="view-row"><select id="fold-mode" aria-label="Pattern view">
+          <option value="flat">2D crease pattern</option><option value="analytical">3D folding</option>
+          <option value="thickness">3D thickness lab</option>
+          ${route === 'barrel-vault' ? '<option value="xpbd">XPBD · experimental</option>' : ''}
+        </select><span class="view-note"></span></div>
+        <div id="plot-container"></div><div id="fold-container" hidden></div>
+      </section>
+      <aside class="right-panel"><div id="parameter-display"></div></aside>
     </div>
-  `;
-
-  // Add click handlers
-  container.querySelectorAll('.pattern-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const route = card.getAttribute('data-route');
-      if (route) window.location.hash = route;
-    });
-  });
-}
-
-/**
- * Render generator page based on pattern type
- */
-function renderGeneratorPage(container: HTMLElement, patternType: 'pseudo-dome' | 'barrel-vault' | 'double-barrel-vault'): void {
-  const titles: Record<string, string> = {
-    'pseudo-dome': 'Pseudo-Dome Pattern Generator',
-    'barrel-vault': 'Barrel Vault Pattern Generator',
-    'double-barrel-vault': 'Double Barrel Vault Pattern Generator'
-  };
-
-  container.innerHTML = `
-    <div class="generator-page">
-      <a href="#/" class="back-link">← Back to patterns</a>
-      <h1>${titles[patternType]}</h1>
-      <div class="three-column-layout">
-        <div class="left-panel" id="controls-panel"></div>
-        <div class="center-panel">
-          <select id="fold-mode" aria-label="Pattern view">
-            <option value="flat">2D crease pattern</option>
-            <option value="analytical">3D folding · ${patternType === 'pseudo-dome' ? 'radial path' : 'symmetric path'}</option>
-            <option value="thickness">3D folding · thickness lab</option>
-            ${patternType === 'barrel-vault' ? '<option value="xpbd">3D folding · XPBD (experimental)</option>' : ''}
-          </select>
-          <div id="fold-container" hidden></div>
-          <div id="plot-container"></div>
-        </div>
-        <div class="right-panel">
-          <div class="parameter-display" id="parameter-display"></div>
-        </div>
-      </div>
-    </div>
-    <div class="modal-overlay" id="help-modal">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2>Pattern Information</h2>
-          <button class="modal-close">&times;</button>
-        </div>
-        <div class="modal-body" id="modal-body"></div>
-      </div>
-    </div>
-  `;
-
-  // Setup modal close
-  const modal = container.querySelector('#help-modal') as HTMLElement;
-  const modalClose = container.querySelector('.modal-close') as HTMLElement;
-  modalClose?.addEventListener('click', () => modal?.classList.remove('active'));
-  modal?.addEventListener('click', (e) => {
-    if (e.target === modal) modal.classList.remove('active');
-  });
-
-  // Render appropriate controls
-  if (patternType === 'pseudo-dome') {
-    renderPseudoDomeControls(container);
-  } else if (patternType === 'barrel-vault') {
-    renderBarrelVaultControls(container, false);
-  } else {
-    renderBarrelVaultControls(container, true);
-  }
-}
-
-/**
- * Render Pseudo-Dome controls
- */
-function renderPseudoDomeControls(container: HTMLElement): void {
-  const controlsPanel = container.querySelector('#controls-panel') as HTMLElement;
-  controlsPanel.innerHTML = `
-    <div class="control-group">
-      <div class="control-label">
-        Radius (r):
-        <button class="help-button" data-help="radius">?</button>
-      </div>
-      <input type="number" id="radius-input" value="5" min="1" step="0.1">
-    </div>
-    <div class="control-group">
-      <div class="control-label">
-        Segments (n):
-        <button class="help-button" data-help="segments">?</button>
-      </div>
-      <input type="number" id="segments-input" value="5" min="3" step="1">
-    </div>
-    <div class="button-group">
-      <button class="btn btn-primary" id="export-svg">Export SVG</button>
-    </div>
-  `;
-
-  // Add help handlers
-  container.querySelectorAll('.help-button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const modal = container.querySelector('#help-modal') as HTMLElement;
-      const modalBody = container.querySelector('#modal-body') as HTMLElement;
-      modalBody.innerHTML = `<img src="assets/dome_information_panel.png" alt="Information" onerror="this.outerHTML='<p>Information panel image not available</p>'">`;
-      modal.classList.add('active');
-    });
-  });
-
-  // Input handlers
-  const radiusInput = container.querySelector('#radius-input') as HTMLInputElement;
-  const segmentsInput = container.querySelector('#segments-input') as HTMLInputElement;
-  const exportBtn = container.querySelector('#export-svg') as HTMLButtonElement;
-  const preview = setupPreview(container);
-  disposePreview = preview.dispose;
+  </main>`;
+  const get = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const svgButton = get('export-svg');
+  const error = app.querySelector<HTMLElement>('.error')!;
+  const preview = setupPreview(app);
+  const plot = get('plot-container');
   let revision = 0;
+  dispose = () => { revision++; preview.dispose(); Plotly.purge(plot); };
+  get('diagram').onclick = () => app.querySelector('dialog')!.showModal();
+  if (!dome) get('max-height').onclick = () => { get('height-input').value = ''; void update(); };
 
-  const updatePattern = async () => {
-    const request = ++revision;
-    const r = parseFloat(radiusInput.value) || 5;
-    const n = parseInt(segmentsInput.value) || 5;
-
+  async function update() {
+    const id = ++revision;
+    svgButton.disabled = true;
+    error.textContent = '';
     try {
-      if (r <= 0 || n < 3) throw new Error('Use a positive radius and at least 3 segments.');
-      const traces = await generatePattern(r, n);
-      if (request !== revision || !exportBtn.isConnected) return;
-      exportBtn.disabled = false;
-      preview.update(traces, { kind: 'dome', r, n }, () => plotTraces(traces, 'Pseudo-Dome Pattern'));
-      updatePseudoDomeParameters(r, n, container);
-    } catch (err) {
-      if (request !== revision || !exportBtn.isConnected) return;
-      preview.clear();
-      exportBtn.disabled = true;
-      container.querySelector('#parameter-display')!.textContent = `Invalid geometry: ${err instanceof Error ? err.message : err}`;
-    }
-  };
-
-  radiusInput.addEventListener('input', updatePattern);
-  segmentsInput.addEventListener('input', updatePattern);
-
-  exportBtn.addEventListener('click', async () => {
-    const r = parseFloat(radiusInput.value) || 5;
-    const n = parseInt(segmentsInput.value) || 5;
-    const svg = await createSvg(r, n);
-    saveSvgToFile(svg, `pseudo_dome_r${r}_n${n}.svg`);
-  });
-
-  // Initial render
-  updatePattern();
-}
-
-/**
- * Render Barrel Vault controls (single or double)
- */
-function renderBarrelVaultControls(container: HTMLElement, isDouble: boolean): void {
-  const controlsPanel = container.querySelector('#controls-panel') as HTMLElement;
-  const title = isDouble ? 'Double Barrel Vault' : 'Single Barrel Vault';
-  const helpImg = isDouble ? 'double_center_barrel_vault.png' : 'single_barrel_vault_information_panel.png';
-
-  controlsPanel.innerHTML = `
-    <div class="control-group">
-      <div class="control-label">
-        Radius (r):
-        <button class="help-button" data-help="radius">?</button>
-      </div>
-      <input type="number" id="radius-input" value="2" min="1" step="0.1">
-    </div>
-    <div class="control-group">
-      <div class="control-label">
-        ${isDouble ? 'Segments per arc (n)' : 'Segments (n)'}:
-        <button class="help-button" data-help="segments">?</button>
-      </div>
-      <input type="number" id="segments-input" value="6" min="${isDouble ? 2 : 3}" max="20" step="1">
-    </div>
-    <div class="control-group">
-      <div class="control-label">
-        Tiles (m):
-        <button class="help-button" data-help="tiles">?</button>
-      </div>
-      <input type="number" id="tiles-input" value="1" min="1" max="20" step="1">
-    </div>
-    <div class="control-group" ${isDouble ? 'hidden' : ''}>
-      <div class="control-label">
-        Omega (°):
-        <button class="help-button" data-help="omega">?</button>
-      </div>
-      <input type="number" id="omega-input" value="180" min="1" max="360" step="1">
-    </div>
-    ${isDouble ? `
-    <div class="control-group">
-      <div class="control-label">
-        Distance (a):
-        <button class="help-button" data-help="distance">?</button>
-      </div>
-      <input type="number" id="distance-input" value="1" min="0" step="0.01">
-    </div>
-    ` : `
-    <div class="control-group">
-      <div class="control-label">
-        Height (h):
-        <span id="height-label">(max: <span id="h-max">-</span>)</span>
-        <button class="help-button" data-help="height">?</button>
-      </div>
-      <input type="number" id="height-input" value="1" min="0" step="0.001">
-    </div>
-    `}
-    <div class="button-group">
-      <button class="btn btn-primary" id="export-svg">Export SVG</button>
-    </div>
-  `;
-
-  // Add help handlers
-  container.querySelectorAll('.help-button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const modal = container.querySelector('#help-modal') as HTMLElement;
-      const modalBody = container.querySelector('#modal-body') as HTMLElement;
-      modalBody.innerHTML = `<img src="assets/${helpImg}" alt="Information" onerror="this.outerHTML='<p>Information panel image not available</p>'">`;
-      modal.classList.add('active');
-    });
-  });
-
-  // Input handlers
-  const radiusInput = container.querySelector('#radius-input') as HTMLInputElement;
-  const segmentsInput = container.querySelector('#segments-input') as HTMLInputElement;
-  const tilesInput = container.querySelector('#tiles-input') as HTMLInputElement;
-  const omegaInput = container.querySelector('#omega-input') as HTMLInputElement;
-  const exportBtn = container.querySelector('#export-svg') as HTMLButtonElement;
-  const preview = setupPreview(container);
-  disposePreview = preview.dispose;
-  let revision = 0;
-
-  const updatePattern = async () => {
-    const request = ++revision;
-    const r = isDouble ? (Number.isNaN(parseFloat(radiusInput.value)) ? 2 : parseFloat(radiusInput.value)) : parseFloat(radiusInput.value) || 2;
-    const n = isDouble ? (Number.isNaN(Number(segmentsInput.value)) || segmentsInput.value === '' ? 6 : Number(segmentsInput.value)) : parseInt(segmentsInput.value) || 6;
-    const m = isDouble ? (Number.isNaN(Number(tilesInput.value)) || tilesInput.value === '' ? 1 : Number(tilesInput.value)) : parseInt(tilesInput.value) || 1;
-    const omega = parseFloat(omegaInput.value) || 180;
-
-    try {
-      if (isDouble) {
-        const distanceInput = container.querySelector('#distance-input') as HTMLInputElement;
-        const a = Number.isNaN(parseFloat(distanceInput.value)) ? 1 : parseFloat(distanceInput.value);
-        if (r <= 0 || a < 0 || a >= 2 * r || !Number.isInteger(n) || !Number.isInteger(m) || n < 2 || m < 1) {
-          throw new Error('Require r > 0, 0 ≤ a < 2r, at least 2 segments per arc, and a positive integer tile count.');
-        }
-        const traces = await generateDoubleBarrelVaultPattern(r, n, m, omega, a);
-        if (request !== revision || !exportBtn.isConnected) return;
-        exportBtn.disabled = false;
-        preview.update(traces, { kind: 'double', r, n, m, omega, a }, () => plotTraces(traces, 'Double Barrel Vault Pattern'));
-        await updateDoubleBarrelVaultParameters(r, n, m, a, container);
+      const r = get('radius-input').valueAsNumber;
+      const n = get('segments-input').valueAsNumber;
+      const m = dome ? 1 : get('tiles-input').valueAsNumber;
+      const omega = double || dome ? 180 : get('omega-input').valueAsNumber;
+      const a = double ? get('distance-input').valueAsNumber : 0;
+      if (!(r > 0 && Number.isFinite(r))) throw Error('Enter a positive radius.');
+      if (!Number.isInteger(n) || n < (double ? 2 : 3) || n > 20) throw Error(`Choose ${double ? 2 : 3}–20 whole segments.`);
+      if (!Number.isInteger(m) || m < 1 || m > 20) throw Error('Choose 1–20 whole tiles.');
+      if (!(omega > 0 && omega <= 360)) throw Error('Choose a central angle above 0° and at most 360°.');
+      let geometry: Geometry, traces: ScatterTrace[], svg: () => Promise<string>;
+      if (dome) {
+        geometry = { kind:'dome', r, n };
+        traces = await generatePattern(r,n);
+        svg = () => createSvg(r,n);
+        if (id !== revision) return;
+        updatePseudoDomeParameters(r,n,app);
       } else {
-        const heightInput = container.querySelector('#height-input') as HTMLInputElement;
-        const hMaxEl = container.querySelector('#h-max') as HTMLElement;
-
-        const theta = calculateSegmentAngle(omega, n);
-        const s = calculateSegmentLength(r, theta);
-        const alpha = calculateFoldingAngle(theta);
-        const hMax = calculateHeight(s, alpha);
-        if (hMaxEl) hMaxEl.textContent = hMax.toFixed(2);
-
-        let h = heightInput.value === '' ? 1 : heightInput.valueAsNumber;
-        h = Math.min(Math.max(h, 0), hMax);
-        if (heightInput && parseFloat(heightInput.value) > hMax) {
-          heightInput.value = h.toString();
+        const theta = calculateSegmentAngle(omega,n);
+        const s = calculateSegmentLength(r,theta), alpha = calculateFoldingAngle(theta);
+        const maxH = double ? doubleBarrelVaultGeometry(r,n,a).maxH : calculateHeight(s,alpha);
+        const input = get('height-input');
+        input.placeholder = `Auto · ${maxH.toPrecision(5)}`;
+        get('height-note').textContent = `Maximum ${maxH.toPrecision(5)} m`;
+        const h = input.value === '' && !input.validity.badInput ? maxH : input.valueAsNumber;
+        if (!(h > 0 && h <= maxH)) throw Error('Enter a positive height up to the maximum, or choose automatic height.');
+        if (double) {
+          geometry = { kind:'double',r,n,m,omega,a,h };
+          traces = await generateDoubleBarrelVaultPattern(r,n,m,omega,a,{h});
+          svg = () => createDoubleBarrelVaultSvg(r,n,m,omega,a,undefined,h);
+          if (id !== revision) return;
+          updateDoubleBarrelVaultParameters(r,n,m,a,h,app);
+        } else {
+          geometry = { kind:'single',n,s,h,alpha,m };
+          traces = await generateBarrelVaultPattern(r,n,m,omega,h);
+          svg = () => createBarrelVaultSvg(r,n,m,omega,h);
+          if (id !== revision) return;
+          updateBarrelVaultParameters(r,n,m,omega,h,app);
         }
-
-        const traces = await generateBarrelVaultPattern(r, n, m, omega, h);
-        if (request !== revision || !exportBtn.isConnected) return;
-        exportBtn.disabled = false;
-        preview.update(traces, { kind: 'single', n, s, h, alpha }, () => plotTraces(traces, 'Barrel Vault Pattern'));
-        updateBarrelVaultParameters(r, n, m, omega, h, container);
       }
-    } catch (err) {
-      if (request !== revision || !exportBtn.isConnected) return;
+      preview.update(traces,geometry,() => plotTraces(traces,name));
+      svgButton.onclick = async () => saveSvgToFile(await svg(),`${route}_r${r}_n${n}.svg`);
+      svgButton.disabled = false;
+    } catch (e) {
+      if (id !== revision) return;
+      error.textContent = e instanceof Error ? e.message : String(e);
       preview.clear();
-      container.querySelector('#parameter-display')!.textContent = `Invalid geometry: ${err instanceof Error ? err.message : err}`;
-      exportBtn.disabled = true;
+      get('parameter-display').replaceChildren();
     }
-  };
-
-  [radiusInput, segmentsInput, tilesInput, omegaInput].forEach(el => {
-    el?.addEventListener('input', updatePattern);
-  });
-
-  if (!isDouble) {
-    const heightInput = container.querySelector('#height-input') as HTMLInputElement;
-    heightInput?.addEventListener('input', updatePattern);
-  } else {
-    const distanceInput = container.querySelector('#distance-input') as HTMLInputElement;
-    distanceInput?.addEventListener('input', updatePattern);
   }
-
-  exportBtn.addEventListener('click', async () => {
-    const r = parseFloat(radiusInput.value) || 2;
-    const n = parseInt(segmentsInput.value) || 6;
-    const m = parseInt(tilesInput.value) || 1;
-    const omega = parseFloat(omegaInput.value) || 180;
-
-    if (isDouble) {
-      const distanceInput = container.querySelector('#distance-input') as HTMLInputElement;
-      const a = Number.isNaN(parseFloat(distanceInput.value)) ? 1 : parseFloat(distanceInput.value);
-      const svg = await createDoubleBarrelVaultSvg(r, n, m, omega, a);
-      saveSvgToFile(svg, `double_barrel_vault_r${r}_n${n}_m${m}_o${omega}_a${a}.svg`);
-    } else {
-      const heightInput = container.querySelector('#height-input') as HTMLInputElement;
-      const h = heightInput.value === '' ? 1 : heightInput.valueAsNumber;
-      const svg = await createBarrelVaultSvg(r, n, m, omega, h);
-      saveSvgToFile(svg, `barrel_vault_r${r}_n${n}_m${m}_o${omega}_h${h}.svg`);
-    }
-  });
-
-  // Initial render
-  updatePattern();
+  app.querySelector('.fields')!.addEventListener('input',update);
+  void update();
 }
 
-/**
- * Plot traces using Plotly
- */
+function render() {
+  dispose?.(); dispose = undefined;
+  const key = location.hash.slice(2);
+  if (Object.prototype.hasOwnProperty.call(patterns,key)) studio(key as Pattern);
+  else home();
+}
+window.addEventListener('hashchange',render);
+render();
+
 function plotTraces(traces: ScatterTrace[], title: string): void {
   const plotContainer = document.getElementById('plot-container');
   if (!plotContainer) return;
@@ -733,7 +177,7 @@ function plotTraces(traces: ScatterTrace[], title: string): void {
   };
 
   // @ts-ignore
-  Plotly.newPlot(plotContainer, plotlyTraces, layout, { responsive: true });
+  Plotly.newPlot(plotContainer, plotlyTraces, layout, { responsive: true, scrollZoom: true });
 }
 
 /**
@@ -787,7 +231,7 @@ function updateBarrelVaultParameters(r: number, n: number, m: number, omega: num
   const alpha = calculateFoldingAngle(theta);
   const hMax = calculateHeight(s, alpha);
   const totalWidth = n * s;
-  const totalHeight = h * (2 * m - 1);
+  const totalHeight = 4 * h * (2 * m - 1);
 
   const display = container.querySelector('#parameter-display') as HTMLElement;
   display.innerHTML = `
@@ -817,14 +261,10 @@ function updateBarrelVaultParameters(r: number, n: number, m: number, omega: num
 /**
  * Update double barrel vault parameter display
  */
-async function updateDoubleBarrelVaultParameters(r: number, n: number, m: number, a: number, container: HTMLElement): Promise<void> {
-  const { calculateAlpha1Angle, calculateAlpha2Angle, calculateBetaAngle } = await import('./utils/calculations');
+function updateDoubleBarrelVaultParameters(r: number, n: number, m: number, a: number, h: number, container: HTMLElement): void {
   const theta = Math.acos(a / (2 * r)) * 180 / Math.PI / n;
   const s = calculateSegmentLength(r, theta);
-  const alpha1 = calculateAlpha1Angle(a, r, n);
-  const beta = calculateBetaAngle(a, r, n);
-  const alpha2 = calculateAlpha2Angle(beta);
-  const h = calculateHeight(s, alpha1);
+  const { alpha1, alpha2, beta } = doubleBarrelVaultGeometry(r,n,a);
   const totalWidth = 2 * n * s;
   const totalHeight = 4 * h * (2 * m - 1);
 

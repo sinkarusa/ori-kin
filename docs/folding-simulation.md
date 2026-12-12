@@ -80,15 +80,23 @@ These are research and design capabilities to consider, not all prerequisites fo
 
 | Area | What remains |
 |---|---|
-| Workspace analysis (pp. 59–69, 101–108, 144–157) | Show inclination, span, height, depth, coverage and volume where applicable. Some dimensions are already checked in tests. Distinguish generator-line dimensions from the mesh envelope, especially for the dome. |
-| Design at a fixed inclination (pp. 198–201) | The slider can hold a pose but there is no dimensioned folded-plate output. Export currently describes the flat sheet. |
-| Vault geometry (pp. 53–56, 95–98, 116–121) | Investigate the sloped λ end cuts versus the current rectangular ends ([open issue](../TODO.md)). Allow less than maximum row height for the double-center trapezoidal variant. |
+| Workspace analysis (pp. 59–69, 101–108, 144–157) | Local Analyze view reports profile dimensions and volume. Mesh envelopes and usable floor area are separate, not yet reported. |
+| Design at a fixed inclination (pp. 198–201) | Local OBJ export captures the posed zero-thickness surface. Dimensioned fabrication drawings remain open. |
+| Vault geometry (pp. 53–56, 95–98, 116–121) | Both vaults now accept reduced half-row heights locally. [The end-boundary study](vault-boundaries.md) supports zigzag λ ends for a chosen stop angle; current exports still have rectangular ends. |
 | Dome variants (pp. 123–143, Appendix F) | The generator chooses the arithmetic sequence that closes without a complementary angle. It does not expose an independent first angle or the complementary pattern. The radial cut and central slits are implemented. A trapezoidal dome is suggested future work, not a missing completed method. |
 | Mobility (pp. 70–86, 109–121, 157–170) | Count vertices, links and loops, compare constraints and degrees of freedom. A single animated path does not establish uniqueness or mobility. |
 | Physical joints (pp. 84, 122, 170, 199–201) | Compare shifted axes and layer stacks with the reported tears around degree-four vertices. Local clearance alone cannot reproduce tearing. |
 | Case studies (pp. 172–196) | Recreate the archaeological shelter and semi-pseudo-dome concert enclosure as dimensioned examples, then check the chosen deployment against the design requirements. |
 
-Next candidate: live workspace readouts validated against Table 3.5. They would allow comparison of usable space and hinge clearance at the same slider position.
+## Local design workspace
+
+**Design** sets geometry. Blank half-row height tracks the current maximum. A smaller positive value produces trapezoidal folds. SVG always represents the original flat sheet, without bevels or clearance gaps.
+
+**Analyze** takes inclination σ in degrees and displays measurements at that pose. Select a metric and click the graph to seek. The maximum-volume button samples the range and refines the best interval numerically. For Table 3.5 (`r=4`, `n=6`, `m=3`, `Ω=200°`, automatic height), 35° gives 148.549 m³. Refining between the table's samples gives about 148.848 m³ at 36.671°. This is an ideal-volume optimum, not a clearance-constrained design.
+
+Vault dimensions follow the arch generator rather than the outer panel corners. Area integrates circular segments rather than a triangulated hull. Dome span is radial; coverage uses the swept sector. Dome volume sweeps the folded polygonal profile about its axis instead of assuming the semi-parabola in equation 4.75. The OBJ download, in contrast, uses the actual preview triangles in meters, Z up. It preserves the dome cuts and does not add a floor or material thickness.
+
+**Fabricate** keeps the selected analytical pose when opening the thickness lab. Check the hinge warnings before treating a configuration as a candidate. The selected pose is not proof of ground contact or physical feasibility.
 
 ## Reproduce
 
