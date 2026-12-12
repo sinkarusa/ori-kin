@@ -8,7 +8,7 @@ fi
 
 # Publish a reviewed snapshot, never the moving tip of the experimental branch.
 # Push the new commit to origin/experimental before updating this pin.
-preview=b10511ed95644585fbfa4de06ee87712f0b29483
+preview=8b9c3b8a4b94494fffd3827b5881d4759ef47a50
 if ! git cat-file -e "$preview^{commit}" 2>/dev/null; then
   git fetch --no-tags --depth=1 origin "$preview"
 fi
