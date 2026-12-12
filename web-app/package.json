@@ -7,6 +7,7 @@
     "dev": "webpack serve --mode development",
     "test": "tsx --test src/folding/*.test.ts",
     "build": "webpack --mode production",
+    "postbuild": "bash scripts/build-preview.sh",
     "serve": "python -m http.server 8181 -d dist"
   },
   "keywords": [
