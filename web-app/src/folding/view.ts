@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FoldMesh, FoldSolver } from './model';
+import { mountLab, LabSettings } from './thickness';
 
 /** Seconds for a full fold (progress 0 → 1) at normal playback speed. */
 const FOLD_DURATION_S = 6;
@@ -71,6 +72,7 @@ export interface ViewOptions {
   initialProgress?: number;
   /** Iterative solvers keep changing positions after the target stops moving. */
   relaxWhilePaused?: boolean;
+  lab?: { host: HTMLElement; settings: LabSettings };
 }
 
 /**
@@ -167,6 +169,8 @@ export function mountView(
   const model = new THREE.Group();
   model.add(frontMesh, backMesh, edgeLines);
   scene.add(model);
+  let dirty = true;
+  const lab = options.lab && mountLab(options.lab.host, mesh, model, options.lab.settings, () => { dirty = true; });
 
   function syncGeometry(): void {
     const src = mesh.positions;
@@ -185,6 +189,12 @@ export function mountView(
     }
     edgePos.needsUpdate = true;
     edgeGeom.computeBoundingSphere();
+    if (lab) {
+      const active = lab.update();
+      edgeLines.visible = frontMesh.visible = backMesh.visible = !active;
+      legend.style.display = active ? 'none' : 'flex';
+      badge.textContent = active ? 'Thickness lab · local hinge checks only' : 'Zero-thickness reference · checks use panel settings';
+    }
   }
 
   // Frame the flat sheet; centre it at the origin via the group.
@@ -213,8 +223,21 @@ export function mountView(
     orbit.target.set(0, 0, 0);
     orbit.update();
   }
-  let dirty = true;
   orbit.addEventListener('change', () => { dirty = true; });
+  if (lab) {
+    const fit = el('button', undefined, 'Fit view');
+    fit.type = 'button';
+    fit.title = 'Center and zoom to the current pose';
+    fit.onclick = () => {
+      const sphere = surfaceGeom.boundingSphere!;
+      const direction = camera.position.clone().sub(orbit.target).normalize();
+      const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect));
+      orbit.target.copy(sphere.center).add(model.position);
+      camera.position.copy(orbit.target).addScaledVector(direction, sphere.radius * 1.05 / Math.sin(halfAngle));
+      orbit.update();
+    };
+    controls.append(fit);
+  }
 
   // ---- Playback state ----
   let progress = 0;
@@ -338,6 +361,7 @@ export function mountView(
     resetBtn.removeEventListener('click', onReset);
     renderer.domElement.removeEventListener('webglcontextlost', onLost);
     renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
+    lab?.dispose();
     orbit.dispose();
     surfaceGeom.dispose();
     edgeGeom.dispose();

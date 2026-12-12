@@ -28,13 +28,18 @@ async function prepare(traces: ScatterTrace[], geometry: Geometry, xpbd: boolean
 
 export function setupPreview(container: HTMLElement) {
   const mode = container.querySelector<HTMLSelectElement>('#fold-mode')!;
+  const settings = { thickness: 20, gap: 15, bevel: 0, highlight: true, reference: false };
+  if (new URLSearchParams(location.search).has('thickness')) mode.value = 'thickness';
   const stage = container.querySelector<HTMLElement>('#fold-container')!;
   const plot = container.querySelector<HTMLElement>('#plot-container')!;
+  let progress = 0.35;
   let unmount: (() => void) | undefined;
   let generation = 0;
   let pattern: { traces: ScatterTrace[]; geometry: Geometry; drawFlat: () => void } | undefined;
 
   function dispose() {
+    const slider = stage.querySelector<HTMLInputElement>('[aria-label="Fold progress"]');
+    if (slider) progress = slider.valueAsNumber;
     generation++;
     unmount?.();
     unmount = undefined;
@@ -55,7 +60,11 @@ export function setupPreview(container: HTMLElement) {
       ]);
       if (id !== generation) return;
       stage.replaceChildren();
-      unmount = mountView(stage, mesh, solver, { relaxWhilePaused: mode.value === 'xpbd' });
+      unmount = mountView(stage, mesh, solver, {
+        initialProgress: progress,
+        relaxWhilePaused: mode.value === 'xpbd',
+        lab: mode.value === 'thickness' ? { host: container.querySelector<HTMLElement>('.right-panel')!, settings } : undefined,
+      });
     } catch (error) {
       if (id === generation) stage.textContent = `Preview unavailable: ${error instanceof Error ? error.message : error}`;
     }

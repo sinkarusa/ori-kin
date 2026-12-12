@@ -68,6 +68,28 @@ For 10 mm panels at 65%, these ratios imply about 17 mm total gap for the single
 
 Reproduce from `web-app/` with `npx tsx scripts/hinge-clearance.ts` after `npm ci`. The sample is a geometric screen at four poses, not a continuous check or fabrication specification.
 
+## Local thickness lab
+
+Select **3D folding · thickness lab** or use `/?thickness=1#/barrel-vault`. The sliders specify total thickness, total gap and extra bevel setback per edge, all in millimetres, assuming one model unit is one metre. The solids follow the ideal pose. Each panel is trimmed only at hinges, not along cuts or internal triangulation diagonals. **45° bevel** sets each setback to half the current thickness. **Fit gap** rounds the local requirement up to a half millimetre for the current pose. Neither adds hinge hardware. The cross-section shows the most rotated hinge. Pink lines include hidden hinges. Panels whose outer faces disappear are omitted and counted, not considered a successful solution.
+
+The local branch passed 86 tests, TypeScript and a production build. Browser checks covered all three labs, including bevel presets, zero-thickness comparison, gap fitting and the fully folded limit. SVG exports remain untrimmed.
+
+## Thesis coverage beyond the preview
+
+These are research and design capabilities to consider, not all prerequisites for a crease-pattern generator. Page numbers are printed pages in [the thesis](T001638.pdf).
+
+| Area | What remains |
+|---|---|
+| Workspace analysis (pp. 59–69, 101–108, 144–157) | Show inclination, span, height, depth, coverage and volume where applicable. Some dimensions are already checked in tests. Distinguish generator-line dimensions from the mesh envelope, especially for the dome. |
+| Design at a fixed inclination (pp. 198–201) | The slider can hold a pose but there is no dimensioned folded-plate output. Export currently describes the flat sheet. |
+| Vault geometry (pp. 53–56, 95–98, 116–121) | Investigate the sloped λ end cuts versus the current rectangular ends ([open issue](../TODO.md)). Allow less than maximum row height for the double-center trapezoidal variant. |
+| Dome variants (pp. 123–143, Appendix F) | The generator chooses the arithmetic sequence that closes without a complementary angle. It does not expose an independent first angle or the complementary pattern. The radial cut and central slits are implemented. A trapezoidal dome is suggested future work, not a missing completed method. |
+| Mobility (pp. 70–86, 109–121, 157–170) | Count vertices, links and loops, compare constraints and degrees of freedom. A single animated path does not establish uniqueness or mobility. |
+| Physical joints (pp. 84, 122, 170, 199–201) | Compare shifted axes and layer stacks with the reported tears around degree-four vertices. Local clearance alone cannot reproduce tearing. |
+| Case studies (pp. 172–196) | Recreate the archaeological shelter and semi-pseudo-dome concert enclosure as dimensioned examples, then check the chosen deployment against the design requirements. |
+
+Next candidate: live workspace readouts validated against Table 3.5. They would allow comparison of usable space and hinge clearance at the same slider position.
+
 ## Reproduce
 
 From `web-app/`, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open `http://localhost:8181/#/barrel-vault`, then choose a 3D mode above the plot. Drag to orbit, scroll to zoom, and use the slider to fold. Return to 2D for the original plot. SVG export always uses the flat pattern.

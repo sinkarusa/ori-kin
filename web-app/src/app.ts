@@ -424,6 +424,7 @@ function renderGeneratorPage(container: HTMLElement, patternType: 'pseudo-dome' 
           <select id="fold-mode" aria-label="Pattern view">
             <option value="flat">2D crease pattern</option>
             <option value="analytical">3D folding · ${patternType === 'pseudo-dome' ? 'radial path' : 'symmetric path'}</option>
+            <option value="thickness">3D folding · thickness lab</option>
             ${patternType === 'barrel-vault' ? '<option value="xpbd">3D folding · XPBD (experimental)</option>' : ''}
           </select>
           <div id="fold-container" hidden></div>
