@@ -67,9 +67,11 @@ function studio(route: Pattern) {
       <section class="center-panel">
         <div class="view-row"><select id="fold-mode" aria-label="Pattern view">
           <option value="flat">2D crease pattern</option><option value="analytical">3D folding</option>
-          <option value="thickness">3D thickness lab</option>
+          <option value="kinematics">3D kinematics</option>
+          <option value="thickness">Geometric clearance study</option>
           ${route === 'barrel-vault' ? '<option value="xpbd">XPBD · experimental</option>' : ''}
         </select><span class="view-note"></span></div>
+        <div class="analysis-tabs" hidden><button data-study="analytical">Workspace</button><button data-study="kinematics">Kinematics</button></div>
         <div id="plot-container"></div><div id="fold-container" hidden></div>
       </section>
       <aside class="right-panel"><div id="parameter-display"></div></aside>

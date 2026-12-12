@@ -46,7 +46,7 @@ export function mountLab(host: HTMLElement, mesh: FoldMesh, model: THREE.Group, 
       .thickness-lab .report[data-alert] strong { color: #ad0049; }
       .thickness-lab svg { width: 100%; height: 85px; display: block; }
     </style>
-    <h3>Panel thickness</h3><p>Centered hinge · 1 model unit = 1 m</p>
+    <h3>Geometric clearance study</h3><p>Centered hinges · prescribed motion. For shifted axes use Analyze → Kinematics.</p>
     <div class="sliders"></div>
     <div class="actions"><button type="button">Square edges</button><button type="button">45° bevel</button><button type="button">Fit gap</button></div>
     <label><input type="checkbox" class="highlight"> Highlight interference</label>

@@ -4,7 +4,7 @@
 
 ## Decisions
 
-Use the thesis’s symmetric path as the default 3D view. It gives reproducible positions when scrubbing in either direction. The triangular pattern has multiple degrees of freedom (Table 3.6), so driving all creases equally in a numerical simulation need not recover that path. Keep XPBD as a separate experiment. Its percentage is a target, not a measured deployment angle.
+Use the thesis’s symmetric path as the default 3D view. It gives reproducible positions when scrubbing in either direction. Table 3.6 gives a generic mobility count, not a guarantee of a unique path. Driving all creases equally in a numerical simulation need not reproduce that motion. Keep XPBD as a separate experiment. Its percentage is a target, not a measured deployment angle.
 
 ### Single-center Barrel Vault
 
@@ -84,8 +84,8 @@ These are research and design capabilities to consider, not all prerequisites fo
 | Design at a fixed inclination (pp. 198–201) | Local OBJ export captures the posed zero-thickness surface. Dimensioned fabrication drawings remain open. |
 | Vault geometry (pp. 53–56, 95–98, 116–121) | Both vaults now accept reduced half-row heights locally. [The end-boundary study](vault-boundaries.md) supports zigzag λ ends for a chosen stop angle; current exports still have rectangular ends. |
 | Dome variants (pp. 123–143, Appendix F) | The generator chooses the arithmetic sequence that closes without a complementary angle. It does not expose an independent first angle or the complementary pattern. The radial cut and central slits are implemented. A trapezoidal dome is suggested future work, not a missing completed method. |
-| Mobility (pp. 70–86, 109–121, 157–170) | Count vertices, links and loops, compare constraints and degrees of freedom. A single animated path does not establish uniqueness or mobility. |
-| Physical joints (pp. 84, 122, 170, 199–201) | Compare shifted axes and layer stacks with the reported tears around degree-four vertices. Local clearance alone cannot reproduce tearing. |
+| Mobility (pp. 70–86, 109–121, 157–170) | Analyze → Kinematics now compares [thesis counts, instantaneous DOF and shifted-axis closure](mobility.md). A single animated path does not establish uniqueness or mobility. |
+| Physical joints (pp. 84, 122, 170, 199–201) | The shifted-axis study fits one pose at a time. Layer order, finite paths, contact, strain and tearing remain open. |
 | Case studies (pp. 172–196) | Recreate the archaeological shelter and semi-pseudo-dome concert enclosure as dimensioned examples, then check the chosen deployment against the design requirements. |
 
 ## Local design workspace

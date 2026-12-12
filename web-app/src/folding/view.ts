@@ -11,6 +11,7 @@ import type { FoldMesh, FoldSolver } from './model';
 import { mountLab, LabSettings } from './thickness';
 import { mountAnalysis } from './inspector';
 import type { Geometry } from './preview';
+import { mountKinematics } from './kinematics';
 
 /** Seconds for a full fold (progress 0 → 1) at normal playback speed. */
 const FOLD_DURATION_S = 6;
@@ -74,6 +75,7 @@ export interface ViewOptions {
   initialProgress?: number;
   onProgress?: (value: number) => void;
   analysis?: { host: HTMLElement; geometry: Geometry };
+  mechanism?: { host: HTMLElement; geometry: Geometry };
   /** Iterative solvers keep changing positions after the target stops moving. */
   relaxWhilePaused?: boolean;
   lab?: { host: HTMLElement; settings: LabSettings };
@@ -175,6 +177,10 @@ export function mountView(
   scene.add(model);
   let dirty = true;
   const lab = options.lab && mountLab(options.lab.host, mesh, model, options.lab.settings, () => { dirty = true; });
+  const mechanism = options.mechanism && mountKinematics(options.mechanism, mesh, model, () => { dirty = true; }, () => {
+    playing = false;
+    updateUi();
+  });
 
   function syncGeometry(): void {
     const src = mesh.positions;
@@ -197,7 +203,12 @@ export function mountView(
       const active = lab.update();
       edgeLines.visible = frontMesh.visible = backMesh.visible = !active;
       legend.style.display = active ? 'none' : 'flex';
-      badge.textContent = active ? 'Thickness lab · local hinge checks only' : 'Zero-thickness reference · checks use panel settings';
+      badge.textContent = active ? 'Geometric clearance · centered hinges only' : 'Zero-thickness reference · checks use panel settings';
+    }
+    if (mechanism) {
+      badge.textContent = mechanism.status();
+      edgeLines.visible = frontMesh.visible = backMesh.visible = false;
+      legend.style.display = 'none';
     }
   }
 
@@ -228,7 +239,7 @@ export function mountView(
     orbit.update();
   }
   orbit.addEventListener('change', () => { dirty = true; });
-  if (lab) {
+  if (lab || mechanism) {
     const fit = el('button', undefined, 'Fit view');
     fit.type = 'button';
     fit.title = 'Center and zoom to the current pose';
@@ -267,6 +278,7 @@ export function mountView(
     solver.setProgress(progress);
     options.onProgress?.(progress);
     inspector?.update(progress);
+    mechanism?.update();
     dirty = true;
   }
 
@@ -374,6 +386,7 @@ export function mountView(
     renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
     lab?.dispose();
     inspector?.dispose();
+    mechanism?.dispose();
     orbit.dispose();
     surfaceGeom.dispose();
     edgeGeom.dispose();

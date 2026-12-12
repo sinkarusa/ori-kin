@@ -77,6 +77,19 @@ h4 { font-size:11px; margin-bottom:6px }
 .axis { display:flex }
 .analysis button { margin:12px 0 4px }
 .analysis .peak { color:var(--accent) }
+.analysis-tabs:not([hidden]) { display:flex; gap:6px; margin:0 0 10px }
+.analysis-tabs button { flex:1; font-size:13px }
+.analysis-tabs [aria-pressed=true] { background:#e1f3ed; border-color:#54978d; color:#0d5b53 }
+.mechanism { font-size:13px }
+.mechanism .metrics { margin-top:10px }
+.mechanism label { display:block; margin-top:10px }
+.mechanism select { max-width:65%; margin-left:6px; padding:4px 6px }
+.mechanism input[type=range] { width:100%; margin:5px 0 0 }
+.mechanism .mm { float:right; font-weight:bold }
+.mechanism .kin-result { margin-top:12px; background:#f6eee6; padding:10px; border-radius:7px }
+.mechanism .rank { white-space:pre-line; font-variant-numeric:tabular-nums; font-weight:600 }
+.mechanism .rank,.mechanism .outcome:not(:empty),.mechanism details,.mechanism p { margin-top:10px }
+.mechanism summary { color:var(--accent); font-weight:600 }
 @media(max-width:1120px){
   main { padding-inline:14px }
   .three-column-layout { grid-template-columns:196px minmax(0,1fr) 265px; gap:10px }

@@ -30,12 +30,20 @@ export function setupPreview(container: HTMLElement) {
   const mode = container.querySelector<HTMLSelectElement>('#fold-mode')!;
   const settings = { thickness: 20, gap: 15, bevel: 0, highlight: true, reference: false };
   if (new URLSearchParams(location.search).has('thickness')) mode.value = 'thickness';
+  if (new URLSearchParams(location.search).has('kinematics')) mode.value = 'kinematics';
   const tasks = container.querySelectorAll<HTMLButtonElement>('[data-task]');
-  let task = mode.value === 'thickness' ? 'Fabricate' : 'Design';
+  let task = mode.value === 'kinematics' ? 'Analyze' : mode.value === 'thickness' ? 'Fabricate' : 'Design';
+  let study = task === 'Analyze' ? 'kinematics' : 'analytical';
+  const tabs = container.querySelector<HTMLElement>('.analysis-tabs')!;
+  const studies = tabs.querySelectorAll<HTMLButtonElement>('[data-study]');
+  studies.forEach(button => button.onclick = () => {
+    study = mode.value = button.dataset.study!;
+    void render();
+  });
   let designMode = 'flat';
   tasks.forEach(button => button.onclick = () => {
     task = button.dataset.task!;
-    mode.value = task === 'Design' ? designMode : task === 'Analyze' ? 'analytical' : 'thickness';
+    mode.value = task === 'Design' ? designMode : task === 'Analyze' ? study : 'thickness';
     void render();
   });
   const stage = container.querySelector<HTMLElement>('#fold-container')!;
@@ -53,6 +61,8 @@ export function setupPreview(container: HTMLElement) {
 
   async function render() {
     tasks.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.task === task)));
+    tabs.hidden = task !== 'Analyze';
+    studies.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.study === study)));
     container.querySelector('#parameter-display')!.toggleAttribute('hidden', task !== 'Design');
     container.querySelector('.view-note')!.textContent = mode.value === 'flat' ? 'Scroll to zoom' : 'Drag to orbit · Scroll to zoom';
     dispose();
@@ -68,11 +78,15 @@ export function setupPreview(container: HTMLElement) {
         import('./view'), prepare(traces, geometry, mode.value === 'xpbd'),
       ]);
       if (id !== generation) return;
+      if (mode.value === 'kinematics' && mesh.edges.length > 3500) {
+        throw new Error('For interactive kinematics choose fewer segments or tiles (up to 3,500 edges).');
+      }
       stage.replaceChildren();
       unmount = mountView(stage, mesh, solver, {
         initialProgress: progress,
         onProgress: value => { progress = value; },
-        analysis: task === 'Analyze' ? { geometry, host: container.querySelector<HTMLElement>('.right-panel')! } : undefined,
+        analysis: task === 'Analyze' && study === 'analytical' ? { geometry, host: container.querySelector<HTMLElement>('.right-panel')! } : undefined,
+        mechanism: mode.value === 'kinematics' ? { geometry, host: container.querySelector<HTMLElement>('.right-panel')! } : undefined,
         relaxWhilePaused: mode.value === 'xpbd',
         lab: mode.value === 'thickness' ? { host: container.querySelector<HTMLElement>('.right-panel')!, settings } : undefined,
       });
@@ -82,7 +96,8 @@ export function setupPreview(container: HTMLElement) {
   }
 
   mode.addEventListener('change', () => {
-    task = mode.value === 'thickness' ? 'Fabricate' : 'Design';
+    task = mode.value === 'thickness' ? 'Fabricate' : mode.value === 'kinematics' ? 'Analyze' : 'Design';
+    if (task === 'Analyze') study = 'kinematics';
     if (task === 'Design') designMode = mode.value;
     void render();
   });
