@@ -23,7 +23,7 @@ This project is available in two implementations:
 - Full-featured implementation
 - Located in root directory
 
-Both versions provide the same core functionality with identical pattern generation algorithms.
+Both versions generate 2D patterns. Interactive 3D folding is available in the TypeScript app only.
 
 ## Features
 
@@ -40,6 +40,13 @@ Both versions provide the same core functionality with identical pattern generat
 * Export SVG
 
 **Pattern Visualization**
+
+Open any generator in the TypeScript app and choose **3D folding** above the plot. Press Play, drag the slider, or orbit the model. Both barrel vaults use a symmetric path; the Pseudo-Dome folds radially. The single-center vault also offers an experimental XPBD solver.
+
+The preview requires WebGL 2 and assumes zero thickness. It does not check collisions. SVG export always uses the flat crease pattern. See the [folding simulation work log](docs/folding-simulation.md) for equations and validation.
+
+To compare against an external simulator:
+
 * Go to [Origami Simulator by Amanda Ghassaei](https://origamisimulator.org/)
 * **File** -> **Import** and Select the exported SVG
 * When prompted for **Vertex merge tolerance (px)**, enter a value `~0.1` (if using default pattern generation scale parameters, may need to tweak)
@@ -54,7 +61,8 @@ No installation required! Just visit the [live demo](https://sinkarusa.github.io
 **Local Development:**
 ```bash
 cd web-app
-npm install
+npm ci
+npm test
 npm run dev
 ```
 Visit `http://localhost:8181` in your browser.

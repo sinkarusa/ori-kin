@@ -5,22 +5,32 @@
   "main": "src/app.ts",
   "scripts": {
     "dev": "webpack serve --mode development",
+    "test": "tsx --test src/folding/*.test.ts",
     "build": "webpack --mode production",
     "serve": "python -m http.server 8181 -d dist"
   },
-  "keywords": ["origami", "patterns", "pseudo-dome", "barrel-vault"],
+  "keywords": [
+    "origami",
+    "patterns",
+    "pseudo-dome",
+    "barrel-vault"
+  ],
   "author": "Andrée Sonad Karaveli Kartal, Sinan Karaveli",
   "license": "GPL-3.0",
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.180.0",
     "copy-webpack-plugin": "^11.0.0",
     "html-webpack-plugin": "^5.5.3",
     "ts-loader": "^9.4.4",
+    "tsx": "^4.23.15",
     "typescript": "^5.2.2",
     "webpack": "^5.88.2",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^4.15.1"
   },
   "dependencies": {
-    "plotly.js-dist-min": "^2.27.0"
+    "plotly.js-dist-min": "^2.27.0",
+    "three": "^0.180.0"
   }
 }

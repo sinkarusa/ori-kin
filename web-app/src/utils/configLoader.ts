@@ -139,7 +139,7 @@ async function fetchConfig<T>(path: string, defaults: T): Promise<T> {
  */
 export async function getPseudoDomeConfig(): Promise<PseudoDomeConfig> {
   if (!pseudoDomeConfigCache) {
-    pseudoDomeConfigCache = await fetchConfig('/config/pseudo_dome_config.json', pseudoDomeDefaults);
+    pseudoDomeConfigCache = await fetchConfig('config/pseudo_dome_config.json', pseudoDomeDefaults);
   }
   return pseudoDomeConfigCache;
 }
@@ -149,7 +149,7 @@ export async function getPseudoDomeConfig(): Promise<PseudoDomeConfig> {
  */
 export async function getBarrelVaultConfig(): Promise<BarrelVaultConfig> {
   if (!barrelVaultConfigCache) {
-    barrelVaultConfigCache = await fetchConfig('/config/barrel_vault_config.json', barrelVaultDefaults);
+    barrelVaultConfigCache = await fetchConfig('config/barrel_vault_config.json', barrelVaultDefaults);
   }
   return barrelVaultConfigCache;
 }
@@ -159,7 +159,7 @@ export async function getBarrelVaultConfig(): Promise<BarrelVaultConfig> {
  */
 export async function getDoubleBarrelVaultConfig(): Promise<DoubleBarrelVaultConfig> {
   if (!doubleBarrelVaultConfigCache) {
-    doubleBarrelVaultConfigCache = await fetchConfig('/config/double_barrel_vault_config.json', doubleBarrelVaultDefaults);
+    doubleBarrelVaultConfigCache = await fetchConfig('config/double_barrel_vault_config.json', doubleBarrelVaultDefaults);
   }
   return doubleBarrelVaultConfigCache;
 }
